@@ -1,0 +1,302 @@
+<title>Theme B — Communication at Scale</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --panel:#ffffff; --ink:#1b2330; --muted:#5a6676;
+    --line:#e2e6ec; --line2:#cdd4dd;
+    --accent:#15808d; --accent-soft:#e3f1f2;
+    --old:#c75b4a; --old-soft:#f7e6e2;
+    --new:#3f8f5b; --new-soft:#e3f1e8;
+    --shadow:0 1px 2px rgba(20,35,55,.04),0 8px 24px rgba(20,35,55,.06);
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#11161d; --panel:#181f29; --ink:#e6eaf0; --muted:#9aa6b4;
+      --line:#242d39; --line2:#303a48;
+      --accent:#44b3bf; --accent-soft:#17323a;
+      --old:#e07b6a; --old-soft:#33221f;
+      --new:#5fb87d; --new-soft:#1a2c22;
+      --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#11161d; --panel:#181f29; --ink:#e6eaf0; --muted:#9aa6b4;
+    --line:#242d39; --line2:#303a48;
+    --accent:#44b3bf; --accent-soft:#17323a;
+    --old:#e07b6a; --old-soft:#33221f;
+    --new:#5fb87d; --new-soft:#1a2c22;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
+  }
+  :root[data-theme="light"]{
+    --bg:#f6f7f9; --panel:#ffffff; --ink:#1b2330; --muted:#5a6676;
+    --line:#e2e6ec; --line2:#cdd4dd;
+    --accent:#15808d; --accent-soft:#e3f1f2;
+    --old:#c75b4a; --old-soft:#f7e6e2;
+    --new:#3f8f5b; --new-soft:#e3f1e8;
+    --shadow:0 1px 2px rgba(20,35,55,.04),0 8px 24px rgba(20,35,55,.06);
+  }
+
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:var(--ink);margin:0;
+    font-family:Georgia,"Times New Roman",serif;line-height:1.62;
+    -webkit-font-smoothing:antialiased;}
+  .wrap{max-width:880px;margin:0 auto;padding:56px 26px 90px}
+
+  .sans{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+
+  /* ---- header ---- */
+  .eyebrow{font-family:ui-monospace,monospace;font-size:12px;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--accent);font-weight:600;margin:0 0 14px}
+  h1{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-weight:800;letter-spacing:-.02em;line-height:1.08;
+    font-size:clamp(30px,5.2vw,46px);margin:0 0 16px;text-wrap:balance}
+  .lede{font-size:clamp(17px,2.4vw,20px);color:var(--muted);margin:0 0 6px;max-width:62ch}
+  .thesis{font-size:18px;margin:22px 0 0;padding:16px 20px;border-left:3px solid var(--accent);
+    background:var(--accent-soft);border-radius:0 8px 8px 0}
+  .thesis b{color:var(--ink)}
+
+  /* ---- spine ---- */
+  .stage-label{font-family:ui-monospace,monospace;font-size:12.5px;letter-spacing:.14em;
+    text-transform:uppercase;font-weight:600;display:flex;align-items:center;gap:12px;
+    margin:52px 0 20px}
+  .stage-label::after{content:"";height:1px;flex:1;background:var(--line2)}
+  .s-old{color:var(--old)} .s-new{color:var(--new)} .s-front{color:var(--accent)}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:24px 26px;margin:0 0 18px;box-shadow:var(--shadow)}
+  .card h3{font-family:system-ui,sans-serif;font-weight:700;letter-spacing:-.01em;
+    font-size:21px;margin:0 0 4px}
+  .meta{font-family:ui-monospace,monospace;font-size:12.5px;color:var(--muted);margin:0 0 14px}
+  .meta .yr{color:var(--accent);font-weight:600}
+  .card p{margin:0 0 12px;font-size:16px}
+  .card p:last-child{margin-bottom:0}
+  .accent-rule{border-left:4px solid var(--old)}
+  .rule-new{border-left:4px solid var(--new)}
+  .rule-acc{border-left:4px solid var(--accent)}
+
+  .flaw{background:var(--old-soft);border-radius:8px;padding:12px 16px;font-size:15px;margin:12px 0 0}
+  .flaw b{color:var(--old)}
+  .win{background:var(--new-soft);border-radius:8px;padding:12px 16px;font-size:15px;margin:12px 0 0}
+  .win b{color:var(--new)}
+
+  /* three pillars */
+  .pillars{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:0 0 22px}
+  @media(max-width:640px){.pillars{grid-template-columns:1fr}}
+  .pillar{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 16px 18px;box-shadow:var(--shadow)}
+  .pillar .n{font-family:ui-monospace,monospace;font-size:12px;color:var(--accent);font-weight:600}
+  .pillar h4{font-family:system-ui,sans-serif;font-size:16px;margin:4px 0 7px;letter-spacing:-.01em}
+  .pillar p{font-size:14px;color:var(--muted);margin:0;line-height:1.5}
+
+  /* topology diagram */
+  .topo{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0 4px;text-align:center}
+  @media(max-width:560px){.topo{grid-template-columns:repeat(2,1fr)}}
+  .topo figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 6px 10px}
+  .topo svg{width:100%;height:76px;display:block}
+  .topo figcaption{font-family:ui-monospace,monospace;font-size:11px;letter-spacing:.04em;margin-top:6px;color:var(--muted)}
+  .topo .best figcaption{color:var(--new);font-weight:600}
+  .node{fill:var(--accent)}
+  .edge{stroke:var(--line2);stroke-width:1.5}
+  .edge-hot{stroke:var(--new);stroke-width:1.8}
+  .cap-note{font-size:13.5px;color:var(--muted);text-align:center;margin:4px 0 0}
+
+  /* numbers strip */
+  .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);
+    border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:6px 0 0}
+  @media(max-width:560px){.nums{grid-template-columns:1fr}}
+  .nums div{background:var(--panel);padding:16px 18px}
+  .nums .big{font-family:system-ui,sans-serif;font-weight:800;font-size:26px;letter-spacing:-.02em;color:var(--accent)}
+  .nums .lbl{font-size:13.5px;color:var(--muted);margin-top:3px;line-height:1.4}
+
+  /* frontier grid */
+  .front-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:640px){.front-grid{grid-template-columns:1fr}}
+  .fc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow)}
+  .fc h4{font-family:system-ui,sans-serif;font-size:16.5px;margin:0 0 2px;letter-spacing:-.01em}
+  .fc .m{font-family:ui-monospace,monospace;font-size:11.5px;color:var(--accent);margin:0 0 9px}
+  .fc p{font-size:14.5px;margin:0;color:var(--ink)}
+  .tag{display:inline-block;font-family:ui-monospace,monospace;font-size:10.5px;letter-spacing:.08em;
+    text-transform:uppercase;padding:2px 7px;border-radius:5px;background:var(--accent-soft);color:var(--accent);margin-left:6px;vertical-align:1px}
+
+  /* say-this box */
+  .say{margin-top:46px;background:var(--ink);color:var(--bg);border-radius:16px;padding:30px 30px 32px}
+  :root[data-theme="dark"] .say,
+  .say{color:#f6f7f9}
+  @media (prefers-color-scheme:dark){.say{background:#060a0f}}
+  :root[data-theme="dark"] .say{background:#060a0f}
+  :root[data-theme="light"] .say{background:#1b2330}
+  .say .eyebrow{color:var(--accent)}
+  .say p{font-size:17px;line-height:1.6;margin:0;color:#dfe5ec;font-family:Georgia,serif}
+  .say b{color:#fff}
+
+  .foot{margin-top:30px;font-family:ui-monospace,monospace;font-size:12px;color:var(--muted);text-align:center}
+  a{color:var(--accent)}
+</style>
+
+<div class="wrap">
+
+  <p class="eyebrow">Multi-Agent LLM Survey · Theme B</p>
+  <h1>Communication at Large Scale</h1>
+  <p class="lede">When many LLM agents work together, <em>how you wire them — who talks to whom —</em> is a design knob that matters as much as which model you pick.</p>
+  <p class="thesis">The whole arc in one line: <b>stop hand-wiring agents → make the wiring sparse → make the wiring learned &amp; automatic.</b> Everything below hangs off that spine.</p>
+
+  <!-- ============ PAST ============ -->
+  <div class="stage-label s-old">01 · The past — dense "everyone talks to everyone"</div>
+
+  <div class="card accent-rule">
+    <h3>Multi-Agent Debate</h3>
+    <p class="meta">Du et&nbsp;al. · <span class="yr">2023</span> · MIT / Google Brain · "Society of Minds"</p>
+    <p>The original recipe was dead simple and <b>fully connected</b>: spin up ~6 agents; each answers independently; then <b>every round, every agent reads what every other agent said</b> and revises; after a few rounds, take a majority vote. Everyone hears everyone. It worked — so people assumed <em>more connection = better</em>.</p>
+    <div class="flaw"><b>The flaw nobody examined.</b> All-to-all communication grows <b>quadratically</b> (6 agents → 30 messages/round; 100 → ~10,000). Context explodes, token bills explode — and subtly, everyone hearing everyone causes <b>premature consensus</b>: the group piles onto a majority (sometimes a <em>wrong</em> one) before useful disagreement can do its work.</div>
+  </div>
+
+  <!-- ============ NEW ============ -->
+  <div class="stage-label s-new">02 · The new consensus — sparse, irregular, learned</div>
+
+  <div class="pillars">
+    <div class="pillar">
+      <div class="n">PILLAR 1</div>
+      <h4>Topology is learnable</h4>
+      <p>Don't hand-pick chain vs. star. Treat the system as a graph and <em>optimize the edges</em>. And messy/irregular graphs beat clean ones.</p>
+    </div>
+    <div class="pillar">
+      <div class="n">PILLAR 2</div>
+      <h4>Dense is wasteful</h4>
+      <p>All-to-all is unnecessary. Sparse is the default now — the only question is <em>which</em> sparse graph.</p>
+    </div>
+    <div class="pillar">
+      <div class="n">PILLAR 3</div>
+      <h4>Collaboration scales</h4>
+      <p>More agents predictably help — but on an <em>S-curve</em> that saturates, not forever.</p>
+    </div>
+  </div>
+
+  <!-- Google -->
+  <div class="card rule-new">
+    <h3>Sparse Communication Topology</h3>
+    <p class="meta">Li et&nbsp;al. · <span class="yr">EMNLP 2024</span> · Google&nbsp;/&nbsp;DeepMind · <em>this is "Google showed full comms isn't valid"</em></p>
+    <p>They held <b>everything fixed</b> (same prompts, roles, agent count) and changed <b>only the wiring</b> — that isolation is what makes the result trustworthy. With 6 agents, they compared the dense graph (each reads all 5 peers) against sparse ones where each agent reads only 2–4 neighbors.</p>
+    <div class="win"><b>Headline:</b> cutting <b>40–50% of the communication matched or beat</b> dense debate, while saving ~40–50% of the tokens. <b>Why it can even help accuracy:</b> (1) less distraction — a cleaner context is harder to get talked out of a right answer; (2) it <b>slows premature consensus</b>, so a correct minority view survives more rounds and wins. Bonus: putting the <b>strongest model at the busiest node</b> added +3%. (Honest caveat: the robust win is <b>cost</b>; accuracy gains are often within noise.)</div>
+  </div>
+
+  <!-- topology glyphs -->
+  <div class="topo">
+    <figure>
+      <svg viewBox="0 0 100 80" aria-label="chain topology">
+        <line class="edge" x1="20" y1="40" x2="50" y2="40"/>
+        <line class="edge" x1="50" y1="40" x2="80" y2="40"/>
+        <circle class="node" cx="20" cy="40" r="6"/><circle class="node" cx="50" cy="40" r="6"/><circle class="node" cx="80" cy="40" r="6"/>
+      </svg>
+      <figcaption>chain · 0.608</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 100 80" aria-label="star topology">
+        <line class="edge" x1="50" y1="40" x2="50" y2="14"/><line class="edge" x1="50" y1="40" x2="20" y2="62"/><line class="edge" x1="50" y1="40" x2="80" y2="62"/>
+        <circle class="node" cx="50" cy="40" r="6"/><circle class="node" cx="50" cy="14" r="6"/><circle class="node" cx="20" cy="62" r="6"/><circle class="node" cx="80" cy="62" r="6"/>
+      </svg>
+      <figcaption>star · regular</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 100 80" aria-label="dense mesh topology">
+        <line class="edge" x1="25" y1="20" x2="75" y2="20"/><line class="edge" x1="25" y1="60" x2="75" y2="60"/><line class="edge" x1="25" y1="20" x2="25" y2="60"/><line class="edge" x1="75" y1="20" x2="75" y2="60"/><line class="edge" x1="25" y1="20" x2="75" y2="60"/><line class="edge" x1="75" y1="20" x2="25" y2="60"/>
+        <circle class="node" cx="25" cy="20" r="6"/><circle class="node" cx="75" cy="20" r="6"/><circle class="node" cx="25" cy="60" r="6"/><circle class="node" cx="75" cy="60" r="6"/>
+      </svg>
+      <figcaption>mesh · 0.632</figcaption>
+    </figure>
+    <figure class="best">
+      <svg viewBox="0 0 100 80" aria-label="sparse random topology">
+        <line class="edge-hot" x1="22" y1="24" x2="70" y2="18"/><line class="edge-hot" x1="70" y1="18" x2="55" y2="58"/><line class="edge-hot" x1="22" y1="24" x2="55" y2="58"/><line class="edge-hot" x1="55" y1="58" x2="84" y2="48"/>
+        <circle class="node" cx="22" cy="24" r="6"/><circle class="node" cx="70" cy="18" r="6"/><circle class="node" cx="55" cy="58" r="6"/><circle class="node" cx="84" cy="48" r="6"/>
+      </svg>
+      <figcaption>random · 0.652 ✓</figcaption>
+    </figure>
+  </div>
+  <p class="cap-note">MacNet's average quality by shape — <b>irregular/random beats both the neat and the dense</b>. "Small-world" short paths give mesh-like reach at chain-like cost.</p>
+
+  <!-- MacNet -->
+  <div class="card rule-new" style="margin-top:22px">
+    <h3>MacNet — the collaborative scaling law</h3>
+    <p class="meta">Qian, Zhiyuan Liu, Maosong Sun · <span class="yr">ICLR 2025</span> · Tsinghua (ChatDev group) · strong, top-tier</p>
+    <p>The "how far can you push it" paper. Agents sit on a <b>DAG</b>; each edge is a mini-dialogue where an <b>actor proposes</b> and a <b>critic refines</b>, flowing downstream to a single <b>sink</b> node whose output is the answer. They do <em>not</em> learn the graph — they test fixed families (chain/star/tree/mesh/layered/random) and compare. Same base model (GPT-3.5) throughout; agents differ only by <em>role</em> (actor vs. critic).</p>
+    <p><b>Collaborative emergence</b> (concretely): as agents scale, the collective checks the artifact along <em>more dimensions at once</em> — a small net covers ~12 aspects; a large one fixes syntax + runtime + logic + requirement errors <em>simultaneously</em>. Not a new skill — <b>breadth of simultaneous scrutiny</b> that a single agent can't hold.</p>
+    <div class="nums">
+      <div><div class="big">S-curve</div><div class="lbl">Logistic "scaling law" — quality rises then saturates (empirical fit)</div></div>
+      <div><div class="big">≈16</div><div class="lbl">Cost-efficiency sweet spot (knee of the curve, 2⁴ agents)</div></div>
+      <div><div class="big">≈100</div><div class="lbl">Where emergent collective behavior appears — far cheaper than neural emergence</div></div>
+    </div>
+  </div>
+
+  <!-- GPTSwarm -->
+  <div class="card rule-new">
+    <h3>GPTSwarm — the wiring can be trained</h3>
+    <p class="meta">Zhuge et&nbsp;al. · <span class="yr">ICML 2024 (Oral)</span> · Schmidhuber's lab (KAUST/IDSIA)</p>
+    <p>The canonical "topology is an optimizable object." Each potential edge gets a <b>probability</b>; you <em>sample</em> a concrete graph, run the task, score it (reward = <b>task accuracy</b>: cells correct / tests passed / answer right), then use <b>REINFORCE</b> to raise the probability of edges present in high-scoring graphs. Two separate optimizers: <b>edge</b> optimization (learn the wiring, prompts frozen) and <b>node</b> optimization (rewrite prompts, wiring frozen).</p>
+    <div class="win"><b>Robustness falls out for free.</b> Inject lying agents and the reward punishes graphs that listen to them — so the learned topology <b>routes around the bad actors</b>, recovering near single-agent accuracy. And it's cheap to optimize: ~<b>$5 / 1h</b> vs. a competing method's ~$106 / 25h.</div>
+  </div>
+
+  <!-- ============ FRONTIER ============ -->
+  <div class="stage-label s-front">03 · The 2025–26 frontier — machine-designed, per query</div>
+  <p style="margin:-6px 0 20px;color:var(--muted);font-size:16px">The through-line: <b style="color:var(--ink)">hand-designed systems collapse in favor of machine-designed ones.</b> Don't find one good wiring — <em>generate a custom one for each question</em>, optimizing accuracy <em>and</em> token cost jointly.</p>
+
+  <!-- AFlow -->
+  <div class="card rule-acc">
+    <h3>AFlow <span class="tag">search</span></h3>
+    <p class="meta">Jiayi Zhang et&nbsp;al. · <span class="yr">ICLR 2025 (Oral)</span></p>
+    <p><b>Motivation.</b> Agentic workflows (chains of LLM calls with control logic) deliver most of the gains on reasoning/coding — but building them is heavy manual engineering that doesn't transfer across tasks or models. Earlier automation tuned only the prompts; the <em>structure</em> stayed fixed. Their enabling idea: represent the workflow as <b>code</b>, which is far more expressive than a static graph (it can hold loops, branches, nested calls).</p>
+    <p><b>What they did.</b> A workflow is a set of LLM-calling <em>nodes</em> wired by code and composed from reusable <em>operators</em> (Generate, Review&nbsp;&amp;&nbsp;Revise, Ensemble, Test, …). A purpose-built <b>Monte-Carlo Tree Search</b> — the AlphaGo-style "try, score, keep the promising branch" algorithm — uses an LLM as the optimizer: it <b>selects</b> a promising workflow, <b>rewrites its code</b>, <b>runs it 5× on a validation set</b> to score it, and <b>back-propagates</b> that score to guide the next edit.</p>
+    <div class="win"><b>Result &amp; contribution.</b> Across 6 benchmarks (HumanEval, MBPP, GSM8K, MATH, HotpotQA, DROP) it beat the best automated baselines by <b>+5.7% on average</b> — and let a <b>small model match GPT-4o quality at 4.55% of its dollar cost</b>. The canonical proof that <em>entire workflows</em>, not just prompts, can be machine-discovered.</div>
+  </div>
+
+  <!-- MaAS -->
+  <div class="card rule-acc">
+    <h3>MaAS <span class="tag">supernet</span></h3>
+    <p class="meta">Guibin Zhang et&nbsp;al. · <span class="yr">ICML 2025 (Oral)</span></p>
+    <p><b>Motivation.</b> Even AFlow finds <em>one</em> best system and applies it to every query — wasteful on easy inputs, under-powered on hard ones. The right object isn't a single architecture but a <b>distribution</b> of them, from which you sample a query-appropriate system on demand. This reframes the goal from "optimize an architecture" to "optimize an architecture <em>distribution</em>."</p>
+    <p><b>What they did.</b> They train an <b>"agentic supernet"</b> — a layered, probabilistic menu of building blocks (Chain-of-Thought, Debate, Self-Consistency, Self-Refine, Ensemble, ReAct, Testing, and an <b>early-exit</b>). A <b>query-conditioned controller</b> walks the layers and activates operators until a confidence threshold is met; hitting early-exit stops — so <b>depth (and cost) adapts to difficulty</b>. The distribution is trained with a cost-aware objective that balances accuracy against token spend.</p>
+    <div class="win"><b>Result &amp; contribution.</b> Across 6 code/math/tool-use benchmarks it used only <b>6–45% of baselines' inference cost</b> while <b>beating them by 0.54–11.82%</b>, and transferred across models and datasets. It makes <em>difficulty-adaptive compute</em> — cheap teams for easy questions, big teams for hard ones — the new target.</div>
+  </div>
+
+  <!-- G-Designer -->
+  <div class="card rule-acc">
+    <h3>G-Designer <span class="tag">GNN</span></h3>
+    <p class="meta">Guibin Zhang et&nbsp;al. · <span class="yr">ICML 2025</span></p>
+    <p><b>Motivation.</b> Fixed shapes (chain, star, complete graph) each win on some tasks and lose on others, and dense graphs burn tokens and spread errors. Rather than pick a shape by hand, <b>learn</b> a task-adaptive communication graph — and formalize what a good one should optimize (their <b>MACP</b> criteria: performance, adaptability, robustness).</p>
+    <p><b>What they did.</b> Model the system as a graph whose nodes are the agents plus a <b>task-specific "virtual node"</b> that injects the query. A <b>variational graph auto-encoder (VGAE)</b> — a neural net that reads this graph and <em>regenerates its adjacency matrix</em> — outputs <b>who-should-talk-to-whom</b> for this specific query: dense wiring for hard questions, almost no edges for easy ones, trained end-to-end against task success.</p>
+    <div class="win"><b>Result &amp; contribution.</b> <b>84.50% on MMLU</b> and <b>89.90% on HumanEval</b>, while cutting <b>up to 95.33% of tokens</b> vs. dense baselines and suffering only a <b>0.3% accuracy drop under adversarial agents</b>. The reference point for <em>learned</em> (not heuristic) topology — sparse, cheap, and robust at once.</div>
+  </div>
+
+  <!-- MAS-GPT -->
+  <div class="card rule-acc">
+    <h3>MAS-GPT <span class="tag">one-shot</span></h3>
+    <p class="meta">Rui Ye et&nbsp;al. · <span class="yr">arXiv 2025</span></p>
+    <p><b>Motivation.</b> Search-based designers (AFlow, MaAS) and the GNN designer (G-Designer) all run an <b>optimization loop per task</b> — slow at question-time. Could a <em>single fine-tuned LLM</em> just <b>emit a complete, runnable multi-agent system from the query in one forward pass</b>, moving all the design cost into training?</p>
+    <p><b>What they did.</b> Frame the agent system as <b>runnable code</b> (agents, roles, prompts, interaction logic). Fine-tune an LLM on a curated corpus of <b>(query → high-quality multi-agent system) pairs</b>, so at inference it maps a new question directly to a full executable team program in <b>one decode</b>, which is then run. The design knowledge lives in the model's weights, not in a search.</p>
+    <div class="win"><b>Result &amp; contribution.</b> Across <b>9 benchmarks and 5 base models</b> it consistently beat <b>10+ prior methods</b> on effectiveness, efficiency, and generalization — with <b>near-zero design latency</b> (no search loop). Introduces the <em>generative</em> paradigm: MAS design as a learned mapping baked into one model.</div>
+  </div>
+
+  <!-- ARG-Designer -->
+  <div class="card rule-acc">
+    <h3>ARG-Designer — "Assemble Your Crew" <span class="tag">2026</span></h3>
+    <p class="meta">Shiyuan Li et&nbsp;al. · <span class="yr">AAAI 2026 (Oral)</span></p>
+    <p><b>Motivation.</b> Almost every designer (including G-Designer) just <b>edits a predefined template</b> — it rewires a fixed roster, so team size and the set of roles are baked in. But different tasks need different <em>numbers and kinds</em> of agents, not just different edges. So build the collaboration graph <b>from scratch</b>, conditioned only on a plain-language task description.</p>
+    <p><b>What they did.</b> <b>Autoregressive graph generation</b>: the model constructs the team one step at a time — at each step it decides <em>whether to add another agent</em>, <em>picks that agent's role</em> from an extensible pool, and <em>draws its links</em> to existing agents. Team size and composition are therefore <b>outputs of the model</b>, not fixed hyperparameters. Like hiring a project team from nothing instead of reshuffling the same staff.</p>
+    <div class="win"><b>Result &amp; contribution.</b> State-of-the-art quality on 6 reasoning/code/QA benchmarks with <b>greater token efficiency</b> and real <b>extensibility</b> — new roles drop into the pool <b>without retraining</b>. The most general formulation of topology design to date: assemble the team <em>and</em> its wiring from scratch.</div>
+  </div>
+
+  <!-- Entropy -->
+  <div class="card rule-acc">
+    <h3>When Does Collaboration Help? — An Entropy Perspective <span class="tag">2026</span></h3>
+    <p class="meta">Yuxuan Zhao et&nbsp;al. · <span class="yr">arXiv Feb 2026</span></p>
+    <p><b>Motivation.</b> Given mounting evidence that multi-agent systems often <em>don't</em> beat a single agent, the real question is <b>when</b> collaboration helps — and whether you can tell <b>at runtime</b>. They treat the system as an evolving information system and use <b>entropy</b> (how uncertain / spread-out the agents' outputs are) as the measuring stick.</p>
+    <p><b>What they did.</b> They logged <b>245 entropy signals</b> — at the token, agent, and round level — as agents exchanged and revised answers, across 6 reasoning benchmarks + 2 agentic tasks. The key pattern: <b>"peak entropy"</b> (sharp bursts of disagreement) predicts <em>degradation</em>; <b>"stable entropy"</b> (controlled, sustained uncertainty) predicts <em>correct convergence</em> — and it's <b>largely decided in the first round</b>, so the signal is available early. They build an <b>"Entropy Judger"</b> that picks the best of several candidate answers by its entropy profile instead of majority vote.</p>
+    <div class="win"><b>Result &amp; contribution.</b> Single agents <b>outperform the multi-agent system in ~43.3% of cases</b> — collaboration is far from universally good. The Entropy Judger beats plain majority-voting. Turns inter-agent disagreement from noise into a <em>usable runtime signal</em> to route, trust, or bail.</div>
+  </div>
+
+  <!-- say this -->
+  <div class="say">
+    <p class="eyebrow">Say this in the room</p>
+    <p>"Theme B is <b>how you wire many agents</b>. Originally everyone talked to everyone — expensive and prone to groupthink. <b>Google's sparse-topology paper</b> isolated the wiring and showed you can cut 40–50% of communication and still match dense debate, so full communication is unnecessary. From there: <b>MacNet</b> found a <b>logistic scaling law</b> out to 1,000 agents (sweet spot ~16, emergence ~100), and <b>GPTSwarm</b> showed the wiring can be <b>learned</b> with RL — even routing around lying agents. The 2025–26 frontier stops hand-designing entirely: <b>G-Designer, MaAS, ARG-Designer</b> generate a <b>custom, sparse topology per query</b>, cutting up to 95% of tokens. Best practice today is <b>query-adaptive design</b> — and it all connects to Google's own <b>A2A</b> interoperability layer."</p>
+  </div>
+
+  <p class="foot">Theme B reference · built from the Multi-Agent LLM Survey · Nov 2026</p>
+
+</div>

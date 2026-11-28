@@ -179,6 +179,36 @@ an economic-link graph and trade the slow diffusion of shocks across it (the
   - Overall Contribution
   - Connections to other papers in this set
   - Takeaways / when to use it
+- **Chapter 15: Tokenization — A Survey for Modern NLP**
+  - Motivation / Problem — the understudied interface
+  - Key Idea / Scope
+  - Background — the granularity spectrum and the vocabulary bottleneck
+  - The taxonomy in detail — BPE, Unigram LM, WordPiece, and the rest
+  - Key issues — fairness/token tax, numbers, code, glitch tokens, reasoning
+  - Evaluation — extrinsic and intrinsic metrics
+  - Results — the census, and the byte/latent/visual alternatives
+  - Drawbacks / Limitations
+  - Overall Contribution
+  - Connections and Takeaways
+- **Chapter 16: The JEPA Series in Language — Four Papers on Predicting in Representation Space**
+  - Shared background — what JEPA is, and why language is the hard case
+  - 16.1 — LLM-JEPA: the foundation
+  - 16.2 — Semantic Tube Prediction (STP / "LLM-JEPA2"): the constructive successor
+  - 16.3 — Representation Without Reward: A JEPA Audit
+  - 16.4 — The JEPA Paradox in Language: the theoretical capstone
+  - Cross-paper synthesis — reading the four together
+  - Connections and Takeaways
+- **Chapter 17: When Forgetting Is Not Catastrophic — The Mechanics of Spurious Forgetting**
+  - Motivation / Problem — hiding vs erasing
+  - Key Idea / Intuition
+  - Background & Prior Work
+  - Method — the decomposition, the ODE, and the interventions
+  - Experiments
+  - Results
+  - Ablations
+  - Drawbacks / Limitations
+  - Overall Contribution
+  - Connections and Takeaways
 
 ---
 
@@ -4865,6 +4895,12 @@ The papers, in reading order:
 | 12 | 1 | Matryoshka Language Model Suites | Nest a family of models inside one network so a whole suite trains in one run and serves speculative decoding almost for free. |
 | 13 | 2 | Multi-Stream Attention Residuals (MSAR) | Replace the additive residual stream with *multi-head attention along the depth axis* to use deep stacks more efficiently. |
 | 14 | 3 | Scaling up Test-Time Compute with Latent Reasoning (Recurrent Depth) | Add a looped latent block so the model can "think" by iterating in continuous space at test time — scaling compute without emitting a single extra token. |
+| 15 | 4 | Tokenization: A Survey for Modern NLP | The tokenizer is a frozen, lossy compression function that silently sets the units of everything downstream — and hides its own failures from perplexity. |
+| 16 | 5 | The JEPA Series in Language (4 papers) | JEPA-style embedding prediction is a strong *auxiliary* and a fatal *primary* for language: a point predictor over many valid continuations collapses to a meaningless centroid. |
+| 17 | 6 | When Forgetting Is Not Catastrophic: On the Mechanics of Spurious Forgetting | Finetuning forgetting splits into a reversible "common shift" (hiding, withdrawn by normalization once new facts are learned) and slow fact-specific "drift" (true erosion) — only the second is catastrophic. |
+
+Chapters 15–17 continue the **ten-part template** (16 applies it per-paper across a
+connected four-paper arc).
 
 ---
 
@@ -5822,3 +5858,931 @@ KV-cache sharing, self-speculative decoding, continuous CoT — fall out
 > ~50B-equivalent reasoning performance — no CoT data, small context, adaptive
 > compute and speculative decoding for free — at the cost of fragile training and
 > un-inspectable thoughts.
+
+---
+
+# Chapter 15: Tokenization — A Survey for Modern NLP
+
+*Cognetta (corresponding, Google) et al. — a ~35-author "Token##ization"
+community effort (Google, EleutherAI, Copenhagen, Cambridge, MBZUAI, Stanford,
+Ben-Gurion, ETH, EPFL, LMU Munich, and more). Late-2026 survey, ~99 pages of body
+plus ~55 of references/index.*
+
+> This chapter uses the **ten-part template**. Tokenization is the one component
+> of the stack this notebook had not yet opened up: every other chapter assumes a
+> fixed vocabulary and starts at the embedding. This is the layer *below* the
+> embedding — the lossy, deterministic, usually-frozen function that decides what
+> the model is even allowed to see.
+
+Tokenization is the **interface** between raw text and the model's real-valued
+interior: `normalize → pretokenize → tokenize → map to IDs → embed`. We treat it
+as plumbing and spend our attention on architecture, yet this one function
+silently decides the units of everything downstream — and it is responsible for a
+surprising share of the failures we blame on "the model."
+
+## Motivation / Problem — the understudied interface
+
+The survey's own framing number: **tokenization was ≤2% of all NLP/ML papers in
+2025.** The field "coalesced around a small number of subword schemes" during the
+LLM boom and stopped iterating, for structural reasons: (a) tokenizer ablations
+are ruinously expensive and noisy at web scale; (b) **perplexity is not comparable
+across tokenizers** (Mielke 2019 — more tokens ⇒ lower per-token perplexity
+mechanically), so you cannot cheaply tell which tokenizer is better; (c) distilled
+model families assume a *shared* vocabulary, freezing the choice; (d) benchmarks
+(the NanoGPT Speedrun) fix the tokenizer precisely to make perplexity comparable.
+
+And yet the concrete failures are everywhere: arithmetic errors, spelling/word-game
+failures (the infamous *"how many r's in strawberry"* — `strawberry` is **one
+token**), adversarial safety holes, and a large, unfair **cross-language cost
+gap** — the *"token tax"*. The survey's second, explicit goal is to **re-energise
+the field** by supplying metrics and benchmarks that turn tokenizer choice into a
+tunable, auditable parameter instead of an inherited default.
+
+## Key Idea / Scope
+
+There is **no theory of an optimal tokenizer**, and the survey's job is to impose
+order: a precise taxonomy of *training* algorithms (bottom-up merges vs top-down
+pruning vs globally-optimised) and *inference* algorithms (merge-replay, Viterbi,
+MaxMatch, shortest-path), the pretokenisation and multilingual-fairness layers on
+top, a consolidated menu of **intrinsic and extrinsic evaluation metrics**, the
+byte/character/latent/visual alternatives that try to abolish the vocabulary
+entirely, cross-tokenizer transfer, and the automata-theory and hardness results
+underneath. The connective claim: tokenization is a *compression* problem wearing
+a linguistics costume, and most of its pathologies follow from optimising
+compression over an imbalanced corpus.
+
+## Background — the granularity spectrum and the vocabulary bottleneck
+
+A tokenizer is a tuple (alphabet $\Sigma$, pretokenizer, vocabulary $V$, inference
+algorithm, auxiliaries) with `Tokenize: `$\Sigma^* \to V^*$ and a **many-to-one**
+`Detokenize: `$V^* \to \Sigma^*$. Because detokenisation is many-to-one, the *true*
+string probability marginalises over every tokenisation that spells it:
+
+$$p(s) = \sum_{t \in T(s)} p(t),$$
+
+where $T(s)$ is the set of all tokenisations of surface form $s$. In practice one
+**canonical** tokenisation dominates and is used as the approximation; the gap is
+usually $<0.5\%$ but grows for long/rare words and under distribution shift.
+
+The design space is a spectrum between two bad extremes:
+
+- **Word-level** has two fatal flaws: **OOV/UNK** (a word not in $V$ is
+  unrepresentable) and **vocabulary blow-up** — English has $\ge 10^6$ words; at
+  Llama-3's $d{=}4096$ a 1M-word vocab is $>4\mathrm{B}$ embedding params, most of
+  an 8B model. Worse for morphologically rich (Turkish, Korean) and no-whitespace
+  (Chinese, Japanese) languages.
+- **Character / byte-level** kills OOV with a tiny vocabulary (**256 tokens** for
+  UTF-8 bytes) and is typo-robust, but sequences are ~10× longer (`California` =
+  10 tokens) and characters carry little meaning. Length is the tax.
+
+**Subword** tokenisation is the synthesis that won: data-driven, learned by
+compression, sitting between characters and words — no OOV (it can always fall
+back to bytes) while packing word-like information. The **vocabulary bottleneck**:
+the embedding and output-softmax layers each cost $O(|V|d)$. For small models that
+is **30–60% of all parameters** (Gemma-4 E2B: 262k vocab → 59.8% of params in
+embeddings); for large MoE models it is $<1\%$ (gpt-oss-120b: 0.99%). This single
+fact drives most of the scaling-law tension below and connects straight to
+[[scaling-laws]].
+
+## The taxonomy in detail — the core algorithms
+
+**BPE — Byte-Pair Encoding** (Gage 1994 compression; Sennrich 2016 for NLP). The
+workhorse. *Training* (bottom-up, greedy, frequency-based): seed $V$ with all
+characters; repeatedly find the **most frequent adjacent token pair**, merge it,
+append the new token to $V$ and the merge to an ordered list $\mu$; stop at target
+$|V|$. *Inference*: replay merges in $\mu$-order per pretoken; the priority-queue
+version applies the candidate bigram of **lowest index in $\mu$**, giving
+$O(\log|t|)$ per step (linear-time inference is provable, Berglund & van der Merwe
+2023). **Byte-BPE (BBPE)**, popularised by GPT-2, operates on UTF-8 bytes and is
+the de-facto standard — nearly every deployed SOTA model (Table 11.1) is BPE with
+a 100–275k vocab.
+
+A whole zoo of **BPE variants** exists to fix its greediness and its junk:
+*TrimmedBPE / leaf-pruning* (remove undertrained tokens), **PickyBPE** (remove
+intermediate tokens during training via Intersection-over-Self
+$\mathrm{IoS}=\text{pair-freq}/\text{token-freq}$), **BPE-knockout** (delete merges
+that violate morpheme boundaries), **SuperBPE** / **BoundlessBPE** (allow
+*superword* tokens that cross whitespace — better compression and downstream),
+**Parity-aware BPE** (each merge taken from the currently worst-compressed language,
+for fairness), and **BPE-dropout** (stochastically drop merges, a regulariser).
+
+**Unigram LM** (Kudo 2018; the SentencePiece default). A *generative* model: text
+is i.i.d. draws from a unigram token distribution, and tokenisation recovers the
+latent segmentation. *Training* is **top-down**: start from a large seed vocab,
+run **EM** (E-step: expected token counts over *all* segmentations via
+forward–backward; M-step: MLE probabilities), then **prune** the tokens whose
+removal costs the least corpus log-likelihood; repeat to target $|V|$. The artefact
+is a vocabulary **with probabilities**, and *inference* picks the most probable
+segmentation by **Viterbi** (or samples it — native subword regularisation). It
+yields more morphologically plausible tokens than BPE (Bostrom & Durrett 2020) but
+lost adoption to BPE's inference speed.
+
+**WordPiece** (Schuster & Nakajima 2012): merge the pair maximising a likelihood,
+later recast as a PMI-like score **without the log**,
+$\mathrm{Score}(x,y)=P(x,y)/(P(x)P(y))$; BERT paired it with **greedy MaxMatch**
+(longest-prefix) decoding that needs only the vocabulary, not the merge list.
+
+Beyond the big three: **contextual** vocabularies (**SaGe** prunes tokens by how
+well they predict their neighbours), **globally optimised** construction (**VOLT**
+via optimal transport; **ConvexTok** via an integer program with a
+distance-from-optimal bound), and **training-agnostic inference** objectives that
+segment a *fixed* vocab differently — **MaxMatch** (longest prefix), **PathPiece**
+(fewest tokens / shortest path through the lattice), **FLOTA** (longest token
+anywhere, often morphological), and **lattice** methods that feed the whole DAG of
+segmentations. Orthogonally, **stochastic** tokenisation (BPE-dropout,
+MaxMatch-dropout) and **joint tokenizer–task training** (learned boundary
+predictors — DTP, MAGNET, H-Net) blur the clean train/infer split.
+
+## Key issues surveyed
+
+- **Vocabulary-size trade-off.** Bigger vocab ⇒ fewer/longer tokens (better
+  compression, shorter sequences) but more embedding params and a bigger output
+  softmax. Gowda & May's heuristic: pick the largest vocab such that 95% of tokens
+  occur $\ge 100$ times.
+- **Multilingual fairness / the token tax.** Frequency-based training over an
+  imbalanced corpus produces **allocation bias**: low-resource languages get
+  **oversegmented**. Because self-attention is $O(n^2)$, $2\times$ tokens
+  $\approx 4\times$ compute — generating the UDHR via GPT-4o costs up to **3.8×**
+  more for Burmese than English, and the labour-time-equivalent gap USA vs Myanmar
+  is **54.3×**. A Russian tokenizer needed ~33% more training data for comparable
+  quality. Algorithm choice is language-dependent (Germanic → BPE, Romance/complex
+  → Unigram). This is the tokenizer-level echo of [[cross-lingual-knowledge]]'s
+  disjoint-token-space story: who gets efficient tokens is decided here.
+- **Numbers / arithmetic.** GPT-2 tokenised digits inconsistently; Llama-2 made
+  each digit its own token; GPT-3.5+/Llama-3+ use greedy **3-digit groups**
+  (`8675309 → [867][530][9]`) — but left-to-right grouping misaligns with
+  right-to-left place value, stranding trailing digits. Fixes explored:
+  right-to-left grouping, reverse-digit generation, place-value hints,
+  `<NUM>` placeholders.
+- **Code.** Generic BPE ignores grammar; semantically identical code tokenises
+  differently under reformatting or renaming. Metric: **AST alignment** of token
+  boundaries to syntax-tree leaves.
+- **Glitch tokens / `SolidGoldMagikarp`.** **Undertrained tokens** — rare or
+  unreachable tokens whose embeddings sit near initialisation — corrupt
+  representations and are a live attack surface (Land & Bartolo 2024).
+- **Reasoning / character tasks.** Because `strawberry` is one opaque token, the
+  model cannot "see" its letters; benchmarks CUTE, CharBench, LMentry,
+  EXECUTE probe this, and agentic models must have tools disabled so they can't
+  cheat by scripting the answer.
+- **Compression vs performance.** More compression *should* raise information
+  density (Deletang 2024; Goldman 2024), but several studies find **no clear
+  relationship** (Zouhar 2023; Schmidt 2024) — a genuine open controversy.
+
+## Evaluation
+
+**Extrinsic** (train a model, measure downstream) is the most faithful but
+expensive and confounded; crucially, **perplexity is not comparable across
+tokenizers**, so the survey catalogues normalisations that are: **bits-per-byte**
+(the standard cross-tokenizer metric), bits-per-character, bits-per-word, mean
+token rank, and unigram-normalised loss.
+
+**Intrinsic** metrics are computable in seconds and group by what they need:
+*compression* — **fertility** (avg tokens/word, Rust 2021), bytes-per-token,
+single-token retention, **tokenizer parity** (compression ratio across parallel
+languages); *information-theoretic* — **Rényi efficiency** (Zouhar 2023, balances
+head/tail frequencies; correlates with MT quality at high $\alpha$ but is
+**gameable**, Cognetta 2024); *fairness* — a tokenizer **Gini coefficient** over
+per-language cost; *linguistic* — **morphological alignment F1** against gold
+morpheme boundaries, **MorphScore**, and **cognitive plausibility** (correlation
+with human reading times). The honest caveat the survey keeps returning to: most
+intrinsic metrics are weak, sometimes contradictory, predictors of downstream
+quality, and the ones that correlate are gameable.
+
+## Results — the census, and the alternatives
+
+The survey's empirical backbone is a **census of deployed tokenizers**: 423,650
+loadable HuggingFace models, 24,798 distinct tokenizers. Findings: BPE is nearly
+universal (vocab 100–275k); **94% of surveyed models use a tokenizer
+byte-identical to another model's**; the top-10 by downloads account for 65.9% of
+27.9B downloads (BERT-uncased alone 23.2%). The outlier is **Claude**:
+reverse-engineered as **shortest-path** (not BPE) with explicit casing tokens and a
+notably *small* vocab, estimated to drop from ~49k to **16k** at Claude 4.7+.
+
+The frontier of "abolish the vocabulary":
+
+- **Byte / character / tokenizer-free** — ByT5, CANINE: no OOV, 256-token vocab,
+  attack-robust, better crosslingual transfer, but long sequences and slow
+  byte-by-byte decoding.
+- **Hierarchical / latent** — **MegaByte** (fixed byte patches), **BLT** (boundaries
+  at next-byte **entropy spikes**, byte↔latent cross-attention), **H-Net** (learned
+  boundaries with MoE-style balancing), **Bolmo** (a boundary predictor *distilled
+  from* a BPE model — tokenizer transfer subword→latent). These get byte-level I/O
+  with a compressed internal sequence, but generation is still byte-by-byte slow.
+- **Visual / pixel** text (PIXEL; DeepSeek-OCR at 97% recovery and 10× compression)
+  — no vocabulary, attack-robust, but generation needs lossy OCR.
+
+## Drawbacks / Limitations (of current tokenization, and of the survey)
+
+- The tokenizer is **disjoint from model training** — static, precomputed —
+  preventing true end-to-end optimisation.
+- **Regex pretokenizers are brittle** (GPT-2/4 patterns have unstable split points,
+  mishandle no-whitespace scripts, split South-Asian scripts sub-grapheme).
+- **Byte fallback** still inherits byte-premium inflation for non-Latin scripts,
+  and byte sequences don't reflect shared orthography (visually similar Hanzi have
+  unrelated UTF-8 bytes).
+- **Non-concatenative morphology** (Semitic root-and-pattern) is impossible for
+  substring tokenizers.
+- **Theory is sobering**: tokenisation optimisation under compression is
+  **NP-hard** and **APX-complete** (hard to approximate arbitrarily well, Kozma &
+  Voderholzer 2024); BPE's worst-case compressed-length ratio is **unbounded** — yet
+  in practice BPE lands within ~1% of optimal (natural language is far easier than
+  the worst case).
+- The survey itself is candid that many proposed improvements are tested only at
+  small scale and rarely adopted at frontier scale, and it does **not** resolve the
+  compression-vs-performance debate or cover non-transformer backbones.
+
+## Overall Contribution
+
+The first **comprehensive, LLM-era survey of tokenization as a unified field**: a
+precise train/inference taxonomy with reference implementations, a systematisation
+of pretokenisation, multilingual fairness, numbers, code and security, a
+consolidated menu of extrinsic/intrinsic metrics that make tokenizer choice
+auditable, a tour of the byte/latent/visual alternatives and cross-tokenizer
+transfer, the automata-and-hardness theory beneath it all, and an empirical census
+of what the field actually ships — written explicitly to **restart tokenization
+research**. Its three named priorities: **tokenizer scaling laws, alternatives to
+subword tokenization, and better tokenizer benchmarks.**
+
+## Connections to other chapters
+
+- **[[scaling-laws]] (Ch 10).** Vocabulary is a live scaling-law variable, and the
+  survey surfaces a real contradiction: Tao et al. (2024) find the optimal vocab
+  **grows** with model scale, while Limisiewicz et al. (2026) find Chinchilla's
+  optimum holds in **bytes-per-parameter** (not tokens) and that **optimal
+  compression *decreases* at scale** (big models want *smaller* vocabs). Vocabulary
+  was itself a source of the Kaplan-vs-Chinchilla discrepancy — directly relevant
+  to the $6ND$ accounting in that chapter.
+- **[[cross-lingual-knowledge]] (Ch 11).** That paper blamed disjoint *token
+  spaces* for failed cross-lingual sharing; this survey is the mechanism's home
+  turf — allocation bias and the token tax are decided at tokenisation time.
+- **[[engineering-long-contexts]] (Ch 3).** Fertility is an $O(n^2)$ multiplier: a
+  worse tokenizer spends your context budget and your attention FLOPs on more
+  tokens for the same text.
+- **For this project (world-simulator).** Financial text is dense with the two
+  things generic tokenizers mangle most — **numbers** (prices, rates, dates) and
+  **tickers/codes**. The arithmetic-tokenisation and code sections are the directly
+  actionable part: if the simulator reasons over numeric market state, digit
+  grouping and place-value handling are a real, measurable lever, not a detail.
+
+## Takeaways / when to use it
+
+- **Default to byte-BPE** (what everyone ships) unless you have a specific reason;
+  it is fast, robust, and within ~1% of optimal compression in practice.
+- **Measure before you trust**: fertility and bits-per-byte across your actual
+  domains and languages; never compare raw perplexity across tokenizers.
+- **Reach past subword** (byte/latent models) when character-level robustness,
+  open-vocabulary multilinguality, or attack-resistance matter more than decoding
+  speed — and know you are paying in sequence length.
+- **Watch the numbers and the glitch tokens**: if your task is arithmetic- or
+  code-heavy, tokenisation is a first-class hyperparameter, and undertrained tokens
+  are a security surface worth auditing.
+
+> **The one line to carry out of the chapter.**
+> $$\boxed{\;\text{the tokenizer is a frozen, lossy compression function that silently sets the units of everything downstream}\;}$$
+> Most "model" failures at the character, number, and cross-language level are
+> really tokenisation failures — and because perplexity hides them, you only catch
+> them with tokenisation-aware metrics (bits-per-byte, fertility, parity).
+
+---
+
+# Chapter 16: The JEPA Series in Language — Four Papers on Predicting in Representation Space
+
+This chapter is different from the others in the Active Reading set: it covers
+**four connected papers** as a single arc, because they only make sense together.
+They are a two-year argument about one question — *can the Joint-Embedding
+Predictive Architecture (JEPA), which transformed self-supervised learning for
+vision, be made to work for language?* — and they split cleanly into **two
+constructive papers that say "yes, as an auxiliary"** and **two critical papers
+that say "here is exactly when and why it fails."** Read in order they form a
+thesis → extension → audit → explanation structure:
+
+| § | Paper | arXiv / date | Role in the arc |
+|---|---|---|---|
+| 16.1 | **LLM-JEPA** (Huang, LeCun, Balestriero) | 2509.14252, Oct 2025 | **Foundation** — the first working JEPA objective for LLMs. |
+| 16.2 | **Semantic Tube Prediction (STP / "LLM-JEPA2")** (same authors) | 2602.22617, Feb 2026 | **Constructive extension** — strips the cost, claims 16× data efficiency. |
+| 16.3 | **Representation Without Reward: A JEPA Audit** (Sengupta, JPMorgan) | 2605.15394, May 2026 | **Empirical skeptic** — 22 auxiliaries, a structured null, "decoder-invisible." |
+| 16.4 | **The JEPA Paradox in Language** (Dinh & Vo) | 2607.23531, Jul 2026 | **Theoretical capstone** — *why* standalone deterministic text-JEPA must collapse. |
+
+> This chapter uses the **ten-part template** per paper, compressed, with a shared
+> background section first and a cross-paper synthesis at the end.
+
+## Shared background — what JEPA is, and why language is the hard case
+
+**JEPA** (LeCun 2022) learns representations by predicting, in **latent space**, the
+embedding of one "view" of an input from another view — *not* by reconstructing the
+input (like an autoencoder or next-token prediction) and *not* by contrasting
+positives against negatives. In vision this is decisive: **I-JEPA** (Assran 2023)
+and **V-JEPA** (Bardes 2024) beat reconstruction-based pretraining (MAE) on
+perception, because, as Balestriero & LeCun (2024) argued, *"learning by
+reconstruction produces uninformative features for perception."* The canonical
+recipe has three parts: a **context encoder** $f_\theta$, a **target encoder**
+$f_{\bar\theta}$ updated as an **EMA** of the context encoder (with a
+**stop-gradient** so the target is not trainable), and a **predictor** $g_\phi$ that
+maps context → predicted target embedding. The standing danger is **representational
+collapse** (everything maps to one point) — the EMA/stop-grad asymmetry is what
+holds it off.
+
+**Why language resists this.** Vision satisfies *conditional concentration*: a
+masked image patch is tightly constrained by its neighbours (spatial continuity),
+so "predict the missing patch's embedding" has essentially one right answer.
+**Masked text does not** — the same context admits *many* valid next tokens whose
+embeddings point in different directions. A squared-error predictor can only emit
+*one* vector, so it is pulled toward the **average** of incompatible continuations,
+which corresponds to no real completion. That tension — present for language,
+absent for vision — is the thread all four papers pull on. Everything below is an
+auxiliary bolted onto, or a critique of, the standard autoregressive next-token
+objective of [[code-world-models]] and [[where-to-spend-computation]].
+
+---
+
+## 16.1 — LLM-JEPA: the foundation
+
+*Hai Huang (Atlassian), Yann LeCun (NYU), Randall Balestriero (Brown). arXiv
+2509.14252, Oct 2025.*
+
+**Motivation.** LLM training, finetuning and evaluation rely *entirely* on
+input-space reconstruction (cross-entropy next-token prediction). Vision has shown
+embedding-space objectives are far superior for perception — but no JEPA objective
+existed for language. LLM tasks involve perception and reasoning too, so the
+benefit *should* transfer.
+
+**Key idea.** Treat a **(Text, Code) pair as two views of the same knowledge** and
+add a JEPA term that predicts $\mathrm{Enc}(\text{Code})$ from a learned transform
+of $\mathrm{Enc}(\text{Text})$ in representation space, **on top of** the generative
+loss — improving abstraction without sacrificing generation.
+
+**Method (precise).** The full objective:
+
+$$L_{\text{LLM-JEPA}} = \underbrace{\sum_{\ell} L_{\text{LLM}}(\text{Text}_{1:\ell-1},\text{Text}_\ell)}_{\text{generative}} + \underbrace{\lambda\, d\big(\mathrm{Pred}(\mathrm{Enc}(\text{Text})),\, \mathrm{Enc}(\text{Code})\big)}_{\text{abstraction (JEPA)}}.$$
+
+- **Encoder** = the hidden state of the **last token at the last layer**; Text and
+  Code are packed into one window under a **block-causal mask with two blocks** so
+  they cannot attend to each other — yielding the loss in **2 forward passes, not 3.**
+- **Metric** $d$ = **cosine similarity** (chosen by analogy to vision; validated below).
+- **Predictor** is **weight-tied** — it reuses the LLM's own self-attention by
+  appending $k$ special `[PRED]` tokens and reading the last one's embedding; at
+  $k{=}0$ it is the identity. There is **no separate predictor network and no EMA
+  target encoder** — an elegant single-model trick replacing vision-JEPA's two
+  networks.
+- Cost: ~**2× training FLOPs** (extra forward pass), **no inference overhead**;
+  partly recovered by *loss dropout* (skip the JEPA term on a fraction of batches).
+
+**Experiments.** Llama-3.2-1B/3B/8B-Instruct, gemma-2-2b, OpenELM, OLMo-2 (1B/7B),
+plus reasoning models Qwen3-1.7B and R1-Distill-1.5B. Datasets: NL→regex
+(NL-RX-SYNTH/TURK), GSM8K, Spider (NL→SQL), sentiment, NQ-Open, HellaSwag. Views =
+(NL description, regex/SQL/answer). Protocol: 5 seeds, paired one-tailed t-tests,
+grid over $(k,\lambda)$.
+
+**Results.** Consistent, statistically significant gains. NL-RX-SYNTH finetuning:
+Llama-1B **57.3 → 71.5**, gemma-2b **33.7 → 43.1**, OpenELM **12.1 → 25.4**; across
+tasks GSM8K **32.4 → 36.4**, Spider **47.5 → 50.6**; Llama-8B **35.8 → 63.6** (large
+but high-variance). It also **resists overfitting** (keeps improving over epochs
+where the baseline degrades) and works under **LoRA** (rank 512 JEPA-LoRA ≈ full
+finetune) and in **preliminary pretraining** (54.4 → 60.6).
+
+**Ablations — the load-bearing ones.** (1) *"A good next-token predictor is not a
+good JEPA"*: monitoring the JEPA term during plain finetuning shows cross-entropy
+does **not** implicitly minimise it; two models with near-identical $L_{\text{LLM}}$
+score **51.95% vs 71.10%** — the JEPA term, not the CE term, drives the gap. (2)
+Design choices: cosine **71.5** wins; MSE 70.6; $\ell_2$-norm **collapses to 2.2**;
+InfoNCE **34.4** (worse than baseline). (3) The **geometry finding** that seeds the
+whole series: a least-squares fit of $\mathrm{Enc}(\text{Text})\cdot X \approx
+\mathrm{Enc}(\text{Code})$ drops its error from **~3000 to ~4** — LLM-JEPA makes
+Text→Code an **almost exactly linear map confined to a narrow subspace.**
+
+**Drawbacks.** ~2× train compute; needs **paired views** (no augmentation recipe to
+*generate* views — the big open problem); two brittle hyperparameters with an
+unpredictable optimum; pretraining results thin; some metric choices ($\ell_2$,
+InfoNCE) fail outright.
+
+**Contribution.** The first JEPA-style embedding-space objective for LLMs that
+improves downstream accuracy **without sacrificing generation** — and the discovery
+that next-token likelihood and representation quality are genuinely orthogonal.
+
+---
+
+## 16.2 — Semantic Tube Prediction (STP): the constructive successor
+
+*Same authors (Huang, LeCun, Balestriero). arXiv 2602.22617, Feb 2026. Labelled
+**"LLM-JEPA2"** in its own significance tables — the clearest possible signal of
+lineage.*
+
+**Motivation.** Attack the **data term** of Chinchilla scaling laws. The authors
+argue scaling laws are *"descriptive, not prescriptive"* — they characterise
+*typical*, not *optimal*, training — and blame next-token prediction (NTP) for being
+a *local* objective that "conflates surface statistical noise with global semantic
+signal," admitting **exposure bias** and **mode collapse**.
+
+**Key idea — the "semantic tube."** Error-free hidden-state trajectories are
+**geodesics** on a smooth semantic manifold, hence **locally straight**. So you can
+confine the trajectory to a thin **tube** around the geodesic by forcing three
+hidden states at token indices $s<r<t$ to be **collinear** — raising
+signal-to-noise and buying data efficiency. The deviation *perpendicular* to the
+tube is defined as noise; the component *along* it is signal.
+
+**Method (precise).** It removes LLM-JEPA's two cost centres (manual two-view
+scaffolding; extra forward passes) and its predictor. The entire auxiliary is:
+
+$$L = L_{\text{NTP}} + \lambda\, L_{\text{STP}}, \qquad L_{\text{STP}} = 1 - \cos\big(h_t - h_r,\; h_r - h_s\big),$$
+
+i.e. **one minus the cosine between two consecutive difference-vectors** of
+last-layer hidden states at **random** indices $s<r<t$. The predictor **reduces to
+the identity**; the "two views" are the two segments $(s\!\to\!r)$ and
+$(r\!\to\!t)$ of the *same* sequence — so **no augmentation, no second forward pass,
+no EMA, no stop-gradient** (a notable departure from canonical JEPA's collapse
+safeguards). Cost is one cosine on hidden states already computed — essentially
+free. Backed by a theory scaffold: a *Training ODE* (Picard–Lindelöf ⇒ trajectories
+from distinct prompts never intersect ⇒ diversity preserved), an *inference cone*
+of radius $\propto \sigma\sqrt{t}$ (wider cone ⇒ more mode collapse), and
+information-theoretic links making accuracy/data-efficiency a proxy for the
+unobservable SNR.
+
+**Experiments & results.** Same models/datasets/protocol as LLM-JEPA, plus a
+data-efficiency sweep (subsample to $1/2 \dots 1/32$, compensate with more epochs at
+constant compute). **Headline: on NL-RX-SYNTH, STP matches full-data finetuning
+accuracy with only $1/16$ of the data** — a claimed violation of the Chinchilla data
+term — holding at 1B/3B/8B. STP beats both regular finetuning and LLM-JEPA across
+all datasets/models/sizes (e.g. Llama-1B SYNTH **84.3**, Spider **56.8**). The
+**diversity** result is the sharp one: on functionally-equivalent regex suffixes,
+LLM-JEPA **mode-collapses** onto the majority form (`.*`: 68.9%, `.*.*`: 32.0%)
+while STP learns both (**88.5% / 68.0%**).
+
+**Ablations.** STP beats every variant: identity predictor beats a learned
+projector (validating the prediction $P5$); randomising $r$ beats fixing it; a mask-
+and-recover family is worst. Optimal $\lambda$ is small and stable (**0.01–0.08**,
+concave sweep) — overshoot and accuracy drops sharply.
+
+**Drawbacks.** The theory leans on strong idealisations (converged network,
+infinite-width NTK, a "Geodesic Hypothesis"); the straight-line assumption is only
+approximate (hence $\lambda \ll 1$); SNR is never measured directly; the flagship
+16× result is **one dataset, finetuning only, ≤8B**.
+
+**Contribution.** A JEPA-style loss needing **no views, no extra passes, no
+predictor** — one cosine on random hidden-state triples — with a 16× data-efficiency
+claim and a geometric theory (geodesics, tubes, inference cones) for why it works.
+
+---
+
+## 16.3 — Representation Without Reward: A JEPA Audit
+
+*Biswa Sengupta (LLM Suite Team, JPMorgan Chase). arXiv 2605.15394, May 2026.*
+
+**Motivation.** An **audit** — a rigorous, pre-registered, statistically-corrected
+stress test of the claim that JEPA-style auxiliaries help LLM finetuning. The title
+is a pun: the auxiliaries do real **representation** work but earn no **reward** on
+the task metric ("reward" = exact-match payoff, *not* RL reward — the "without
+reward" also flags that this is representation-shaping, not RLHF). It separates two
+hypotheses the JEPA story conflates: **H1** (the auxiliary measurably changes
+hidden-state geometry) and **H2** (that change improves decoded exact-match
+accuracy). Thesis: **H1 holds, H2 fails.**
+
+**Key idea.** In autoregressive-LM LoRA finetuning, JEPA auxiliaries reliably
+reshape geometry (curvature, anisotropy, variance, gradient direction) but that
+work is **decoder-invisible** — it moves in directions the argmax-over-LM-head
+exact-match metric does not reward. Two perturbations $h$ and $h+v$ are
+**decoder-equivalent** when $\arg\max(Wh)=\arg\max(W(h+v))$; an $h$-space penalty
+need not vanish on such $v$, so the auxiliary gradient can be non-zero while the task
+gradient is zero.
+
+**Method (the apparatus).** A single splice point: all auxiliaries attach to the
+final hidden states $H$ of **one** forward pass; the LM head and the auxiliary head
+consume it in parallel; gradient flows through **LoRA adapters only**.
+$\mathcal L_{\text{total}} = \mathcal L_{\text{LM}} + \lambda(t)\,\mathcal
+L_{\text{aux}}$. It then sweeps **22 auxiliaries + 1 inference-time projector**
+across three families — *trajectory-shape* (STP and curvature/tube variants),
+*distributional* (isotropy/SIGReg-style), and *predictor* (including **L13
+BYOL-LLM**, the lone cell with the full predictor + EMA-target + stop-grad triple =
+"the missing JEPA core", and **L14 I-JEPA-LLM**). A critical harness detail: the
+**EOS clip** — geometric pressure on the end-of-turn position otherwise causes
+**catastrophic EOS suppression** (every variant → 0% exact match), fixed by clipping
+the last 2 span positions. Statistics done properly: paired and unpaired Welch
+t-tests, **Bonferroni/Holm** family-wise correction, with $\alpha=0.10$ as an
+explicit *"compute-gating, not publication-grade"* threshold.
+
+**Experiments.** Llama-3.2-1B-Instruct, LoRA ($r{=}32$) on NL-RX-TURK/SYNTH
+(NL→regex), exact-match + prefix accuracy, $n=3$ seeds (escalated from $n=1$), plus
+a data-efficiency cube over {5,10,25,50,100}% and a full-finetune replication.
+
+**Results — the structured null.** On TURK (baseline **50.67%**), the strongest
+cell is **T3-Local +2.53pp** ($p_{\text{paired}}=0.003$) — but only **two cells
+cross $\alpha=0.10$ (paired only), and none survives Bonferroni/Holm.** On SYNTH
+(near ceiling) everything is within ±0.9pp; **L13 BYOL-LLM lands at exactly +0.00**.
+The diagnostics confirm the split: the JFR/tube family cuts **curvature** from ~2.0
+to ~1.1 rad and raises **anisotropy** — real geometric work — while the
+**gradient-cosine with CE is near-zero or negative** (on SYNTH, dramatically
+anti-aligned, $\rho \in [-0.69,-0.49]$). Two **pre-registered falsification routes**
+both fail to break the null: a **Fisher-metric** reformulation makes it *worse*
+(−2.5pp) and erases the geometric signature; the custom **decoder-visible DV-JEPA**
+produces the study's **first positive gradient cosine** ($+0.186$) but still only
++0.93pp (n.s.), and its full-finetune replication is a flat **+0.04pp**.
+
+**Drawbacks.** $n=3$ is underpowered for ≤2pp effects; one model, one task family,
+mostly LoRA, batch size 4 (which handicaps the contrastive variants); it tests
+*stripped single-pass* descendants, not the faithful two-view JEPA with a real EMA
+backbone — so it does **not** claim to overturn LLM-JEPA or STP, only that their
+single-pass descendants don't transfer to asymptotic exact-match.
+
+**Contribution.** Reframes "does JEPA help LLMs?" as a **coupling problem**: a
+controlled map of 22 auxiliaries showing geometry moves but the decoded metric does
+not — *"representation work and exact-match accuracy are weakly coupled in
+autoregressive next-token training."* The constructive corollary: value should show
+up under metrics that reward geometry (data efficiency, calibration, OOD), not
+single-pass exact match.
+
+---
+
+## 16.4 — The JEPA Paradox in Language: the theoretical capstone
+
+*Anh Trac Duc Dinh (VinUniversity / HCMUT) & Khang Nhat Hoang Vo (MBZUAI). arXiv
+2607.23531, Jul 2026.*
+
+**Motivation / the paradox, stated precisely.** The same deterministic latent-
+prediction recipe that transfers across images, video and audio has **never become
+a standard objective for text encoders** — even though "predict the missing part" is
+*the* dominant idea in NLP (MLM, CLM, denoising). Why? The paper's claim: this is
+**not** a capacity or tuning problem but a **statistical mismatch** between
+squared-error point prediction and the conditional structure of language.
+
+**Key idea — the geometry of linguistic alternatives.** Deterministic MSE latent
+prediction only yields useful features when the conditional target distribution is
+**concentrated around one point**. In language a masked position has **many valid
+alternatives occupying distinct directions** in embedding space, so point-prediction
+must either **average them into a meaningless centroid** or **collapse** the
+representation — a dilemma that simply does not exist for images.
+
+**Method / theory (precise).** JEPA's squared-error-optimal predictor is the
+**conditional mean** $g_\phi^\star = \mathbb E[z_T \mid z_C]$, so it is only
+appropriate under **conditional concentration**. The paper proves three necessary
+conditions and ties each to a measurable diagnostic:
+
+- **(P) Predictability** — bounded by the data-processing inequality
+  $I(z_C; z_T) \le I(x_C; x)$, so the image/text gap **cannot be closed by encoder
+  capacity**; images get it free from spatial locality, text hits an irreducible
+  **lexical-entropy floor**.
+- **(NC) Non-collapse** — squared error has no full-rank constraint; for text there
+  is a **loss-free collapse escape**: an encoder that factors through a coarse
+  partition can reach **zero** JEPA loss while rank collapses.
+- **(LV) Low conditional variance** — the bias–variance split exposes an
+  **irreducible** term. Under $\ge 2$ separated completions (prob $\ge\alpha$, gap
+  $\ge\Delta$), the variance is bounded **below** by
+  $\mathrm{Var}(z^\star\mid z_C) \ge \tfrac{\alpha^2 m(m-1)}{2}\Delta^2$ — the
+  **centroid-degeneracy** result. Crucially, *"the issue is not autoregression"*:
+  even predicting a whole span in parallel, MSE compresses a multimodal conditional
+  into one point.
+
+**Experiments.** A **matched I-JEPA vs T-JEPA** comparison (same framework, both
+modalities): ViT-H/16 on 100K ImageNet images vs BERT-Large on 100K C4 sentences,
+EMA $\tau{=}0.996$, five diagnostics tracked (InfoNCE MI proxy, effective rank,
+pairwise cosine, train–val loss, irreducible variance), reproduced over 5 seeds,
+plus a downstream-transfer table vs BERT/VICReg/Barlow-Twins/BYOL.
+
+**Results.** T-JEPA follows a clean **temporal failure signature** (instability at
+**step 9,340**): MI saturates **below 0.35 nats** *while rank is still healthy* →
+irreducible variance stays **~2× I-JEPA's** → train/val loss **diverges** → effective
+rank **collapses to 1.57** on held-out data (while *training* rank inflates to ~500 —
+the loss-free degenerate solution) → cosine → ~1.0 (**directional collapse**).
+Downstream, T-JEPA is at **chance** (SNLI 33%, all retrieval **0**), matching the
+intrinsic diagnostics; t-SNE shows all tokens of a sentence crushed into a band.
+I-JEPA, run identically, stays healthy throughout. The decisive **ablation**:
+**Mask** corruption (which creates multi-hypothesis ambiguity) makes BYOL collapse
+like T-JEPA, while **Replace** corruption (views stay globally aligned) keeps it
+competitive — isolating *ambiguity* as the cause.
+
+**Drawbacks.** Small scale, proxy MI, a schedule deliberately engineered to make the
+collapse *observable*, and — most importantly — it is **diagnostic-only**: it offers
+no working text-JEPA objective, only the direction a fix must take (distributional /
+mixture-valued / semantic). It also shows **SIGReg is necessary but not sufficient**:
+isotropy fixes *collapse* (NC) but not *predictability* (P) or *variance* (LV),
+because it constrains only a marginal statistic.
+
+**Contribution.** It names **conditional concentration** as the condition for
+deterministic latent prediction, identifies **centroid degeneracy** as the precise
+failure mode, and shows empirically that **information saturation precedes
+representation collapse** — the missing inductive bias is that language prediction
+must **preserve the multimodal structure of valid continuations** rather than
+compress them to one latent centroid.
+
+---
+
+## Cross-paper synthesis — reading the four together
+
+The arc resolves into one coherent story, and the two "sides" are **not actually in
+conflict**:
+
+- **The constructive papers (16.1–16.2) always keep a generative anchor.** LLM-JEPA
+  and STP both add JEPA *on top of* cross-entropy ($L = L_{\text{NTP}} + \lambda
+  L_{\text{JEPA}}$). LLM-JEPA's own ablation is the tell: with the generative weight
+  $\gamma \to 0$ (JEPA alone) accuracy is **0.00%**, rising monotonically to 70% as
+  $\gamma \to 1$.
+- **The capstone (16.4) explains why that anchor is mandatory.** Standalone
+  deterministic text-JEPA **is** the $\gamma=0$ cell, and it collapses via centroid
+  degeneracy. The generative loss keeps *predictability* (condition P) satisfied —
+  it absorbs the token-level ambiguity before JEPA ever touches the representation.
+  So LLM-JEPA/STP work *because* they never run JEPA standalone.
+- **The audit (16.3) adds the sober empirical boundary.** Even *with* the generative
+  anchor, stripped single-forward-pass auxiliaries move geometry in **decoder-
+  invisible** directions, so gains on asymptotic exact-match are weak and don't
+  survive multiple-comparison correction. Geometry ≠ task metric.
+
+Put together: **JEPA for language is a good auxiliary and a bad primary.** It helps
+when (a) a generative/distributional objective supplies the task-relevant structure
+and resolves ambiguity, and (b) you measure on a metric that actually rewards the
+geometry it shapes (data efficiency, diversity, calibration) rather than greedy
+exact match. STP's diversity win and its 16× data-efficiency claim live exactly in
+that sweet spot; the audit's null lives exactly outside it (single-pass, exact-match);
+and the Paradox paper is the theorem that says why the boundary sits where it does.
+
+## Connections to other chapters
+
+- **[[scaling-laws]] (Ch 10).** STP's whole pitch is beating the **data term** — the
+  same Chinchilla accounting, approached from representation geometry instead of
+  compute. "Descriptive not prescriptive" is a direct challenge to that chapter's
+  power laws.
+- **[[where-to-spend-computation]] (Ch 9) / [[code-world-models]] (Ch 2).** These are
+  all auxiliaries on the **next-token objective** those chapters build on; the
+  audit's "decoder-visibility" argument is really a statement about where in the
+  stack ([[where-to-spend-computation]]'s levels) a representation change can
+  actually change an output token.
+- **Chapter 4 (geometry / linearity).** LLM-JEPA's near-linear Text→Code map and
+  STP's geodesic/straightening story are concrete instances of the
+  representation-geometry intuitions in the universal-approximation chapter.
+- **[[multi-stream-attention-residuals]] (Ch 13).** A sibling "shape the
+  representation, not just the loss" idea from the architecture side — MSAR reshapes
+  the *residual stream geometry*; these papers reshape the *trajectory geometry*.
+- **For this project (world-simulator).** The actionable lesson is STP's **diversity
+  preservation** and the Paradox paper's **centroid-degeneracy** warning: a market
+  state usually has *several* plausible continuations, and any objective that
+  silently averages them (the mode-collapse failure) is exactly wrong for a
+  simulator that must keep alternative futures distinct. If representation-space
+  objectives are used at all, they belong as a **regulariser on top of** a
+  generative/distributional core — never as the primary signal.
+
+> **The one line to carry out of the chapter.**
+> $$\boxed{\;\text{JEPA in language is a strong auxiliary and a fatal primary: a point predictor over many valid continuations collapses to a meaningless centroid}\;}$$
+> Keep a generative anchor to resolve ambiguity, measure on a metric that rewards
+> geometry (diversity, data efficiency) rather than greedy exact-match, and you get
+> LLM-JEPA/STP's gains; drop the anchor and you get the Paradox paper's collapse.
+
+---
+
+# Chapter 17: When Forgetting Is Not Catastrophic — The Mechanics of Spurious Forgetting
+
+*Palit, Draye, Zucchet, Jin & Schölkopf (MPI for Intelligent Systems Tübingen /
+Jinesis Lab, U. Toronto & Vector / EuroSafeAI / Stanford / ELLIS Institute
+Tübingen). arXiv 2610.08718, Oct 2026. Code: `vedantpalit/spurious-forgetting-mechanics`.*
+
+> This chapter uses the **ten-part template**. It is the mechanistic companion to
+> [[not-forgetting]] (Ch 8): that chapter was about *managing* forgetting with
+> replay and consolidation SFT; this one opens the black box and asks what the
+> weight update is *actually doing* when a model "forgets" — and finds that much of
+> what we call forgetting is reversible hiding, not erasure.
+
+Finetune a model on new facts and its accuracy on old facts drops. We reflexively
+call that catastrophic forgetting and reach for replay. This paper's hook (its
+Figure 1) breaks the reflex: finetuning on new facts *alone, with no replay*
+produces a drop in old-fact recall that **undoes itself** — old accuracy collapses,
+then **recovers while training continues only on the new facts**, then slowly
+erodes. Since no old fact is ever shown again, the recovery proves the knowledge was
+never gone. The paper's job is to separate the reversible part from the real damage,
+and to explain both mechanically.
+
+## Motivation / Problem — hiding vs erasing
+
+**Catastrophic forgetting** (McCloskey & Cohen 1989) is a loss of *knowledge*:
+training on new data overwrites old associations. **Spurious forgetting** (the term
+is from Zheng et al. 2025) is a loss of *task alignment / access*: the fact is still
+stored and is recoverable by a different prompt (Kotha et al. 2024) or a few steps
+of replay. The sharp problem the paper poses: **accuracy at a single checkpoint
+cannot distinguish erasure from hiding.** A 20-point drop looks identical whether
+the fact was destroyed or merely made temporarily inaccessible — and the two call
+for completely different responses. The paper asks *when* forgetting is spurious vs
+catastrophic, and *mechanistically why*.
+
+## Key Idea / Intuition
+
+Forgetting during finetuning is **two superimposed processes on different
+timescales**: a **shared, reversible "common shift"** that moves all old memories
+*together* (hiding), and a slow, **irreversible fact-specific "drift"** that moves
+them *apart* (true erosion). Only the second is catastrophic — and the first is
+driven by a surprising culprit: **normalization**, which both amplifies the hiding
+and then, once the new facts are actually learned, withdraws it.
+
+## Background & Prior Work
+
+The paper sits on three pillars. (1) **Factual recall mechanics** — FFN layers as
+key–value associative memories (Geva 2021/2023; Meng 2022 ROME/CounterFact), and
+the associative-memory theory of recall (Cabannes 2024; Nichani 2025). (2) **The
+"Physics of LMs" synthetic-biography paradigm** (Allen-Zhu & Li; Zucchet 2025),
+which lets you pretrain on fully-controlled "individuals × attributes" facts and
+measure recall exactly. (3) **Continual-learning / catastrophic-forgetting** work
+(EWC — Kirkpatrick 2017; replay — Rolnick 2019) plus the psychology precedents it
+deliberately echoes: Tulving & Pearlstone's **availability vs accessibility**
+(1966), Ebbinghaus **savings**, and connectionist **spontaneous recovery** (Hinton &
+Plaut 1987). The learning-order result it leans on hardest is **Saxe et al.
+(2019)**: shared structure is learned *fast*, item-specific structure *slow* — which
+turns out to be the clock that times recovery.
+
+## Method — the decomposition, the ODE, and the interventions
+
+The paper triangulates one phenomenon across three apparatuses of increasing
+realism (a minimal associative-memory model, a controlled attention-only
+Transformer on synthetic biographies, and a real pretrained LM).
+
+**The controlled phenomenon.** Pretrain on two non-overlapping fact sets A and B,
+then finetune without replay on new individuals. The crucial knob is *answer-region
+overlap*: a finetuning set **B′ that overlaps only B's answer region** produces the
+spurious pattern — A collapses, recovers, erodes; B barely moves — in three named
+phases: **Collapse → Recovery → Erosion**.
+
+**The minimal model that explains it.** Each fact $i$ has a key with a *shared* and
+an *individual* part,
+
+$$k_i = \sqrt{\alpha}\,\mu + \sqrt{1-\alpha}\,e_i,$$
+
+where $\mu$ is a unit vector common to all facts, $e_i$ is random, and $\alpha$ is
+the **shared-structure strength**. The model is a one-hidden-layer associative
+memory with **RMSNorm**: $h_i = W_1 k_i$, $p_i = \mathrm{softmax}(W_2\,\mathrm{RMS}(h_i))$.
+New answers (B′) all live in **one half of the vocabulary**. Three ingredients are
+each *necessary*: (i) shared keys ($\alpha>0$), (ii) new answers concentrated in one
+vocab region, (iii) normalization.
+
+**Mechanism of collapse.** Under gradient flow the old hidden state $h_a$ moves as
+
+$$\dot h_a \;=\; -\tfrac{1}{n_B}\sum_b (k_b^\top k_a)\,\delta_b \;\approx\; -\alpha\,\bar\delta_B,$$
+
+because in high dimensions the individual parts are near-orthogonal ($k_b^\top k_a
+\approx \alpha$). So **every old state moves in the *same* direction** $\bar\delta_B$
+at speed $\propto\alpha$ — a common logit bias toward the new answer region.
+**RMSNorm amplifies it**: it rotates each state toward the shift and scales down the
+individual (fact-encoding) part. A's answers (the *other* vocab half) lose rank; B's
+answers (the favored half) are spared.
+
+**Mechanism of recovery — the ODE.** Let $s$ be the magnitude of the common shift.
+It obeys a closed-form scalar ODE,
+
+$$\dot s \;=\; \frac{\alpha\sqrt d\,\sigma\,(\sigma\,\bar\gamma_{\text{sh}} - s\,\bar\gamma_{\text{ind}})}{(s^2+\sigma^2)^{3/2}}, \qquad s(0)=0,$$
+
+with two named margins: the **shared margin** $\bar\gamma_{\text{sh}}$ (the logit gain
+the shared direction gives the correct *new* answer) sets the shift's *direction* and
+matters only early; the **individual margin** $\bar\gamma_{\text{ind}}$ (how well each
+new fact's *own* part predicts its answer) sets the *magnitude*. New facts start
+"confidently wrong" ($\bar\gamma_{\text{ind}}<0$), so $s$ grows and self-reinforces
+(collapse). Once each new fact's individual part learns to point at its own answer,
+$\bar\gamma_{\text{ind}}$ crosses zero and **the shift peaks and retracts** — restoring
+the old facts' individual parts and re-exposing A. Recovery therefore *waits for
+fact-specific learning*, which is slow (each new error enters its own state with
+weight $1/n_B$, versus the common component entering *every* state with weight
+$\alpha$). **Kill normalization and the restoring term vanishes** ($\dot s = \alpha\,
+\bar\gamma_{\text{sh}}$): collapse becomes permanent.
+
+**Erosion.** The exact per-fact displacement splits as
+
+$$h_a(t)-h_a(0) \;=\; \underbrace{\sqrt\alpha\,\Delta W_1\,\mu}_{\text{common shift (reversible)}} \;+\; \underbrace{\sqrt{1-\alpha}\,\Delta W_1\,e_a}_{\text{individual drift (no restoring term)}}.$$
+
+The second term has **no restoring force** — it only accumulates — and it is
+*biased*: each old state drifts toward the answer of the new fact whose key overlaps
+it most. That is the real, catastrophic erosion.
+
+**The practical intervention.** Because the shared write initially dominates each
+update and concentrates in its **top singular direction**, the model-agnostic repair
+is to **subtract the top singular direction of every weight update**,
+$W(t) \leftarrow W(t) - \sigma_1 u_1 v_1^\top$ — no internals, no replay, no probe.
+
+## Experiments
+
+- **Minimal model:** $d{=}128$, $V{=}32$ (two halves), 128 facts/set, $\alpha{=}0.5$,
+  10 seeds.
+- **Controlled Transformer:** 8-layer, $d{=}512$, 8 heads, RoPE, pre-LN,
+  **attention-only (no MLP)**; synthetic biographies (6 attributes, 25 phrasings).
+  Pretrain on 2×2,000 individuals (16,000 steps); finetune on 500 new individuals
+  (1,200 steps). Also an MLP-block variant.
+- **Pretrained LM:** **OLMo-2 1B**. Old facts = **CounterFact** items OLMo already
+  answers (eval on the 422 whose answer isn't in the prompt). New facts of two
+  kinds: **synthetic individuals** (invented names; answers share no first token with
+  old answers → subjects "say nothing") and **real entities** from
+  **EntityQuestions** (subject hints at the answer → "say something"). Finetune with
+  no replay, 3 seeds.
+
+## Results
+
+- **The three phases reproduce at every scale.** Minimal model, controlled
+  Transformer, and OLMo-2 1B (with synthetic individuals) all show collapse →
+  recovery → erosion; a larger new-fact set makes the collapse deeper and longer.
+- **Recovery is timed by *learning*, not by *steps*.** Across 5 LR/batch settings the
+  trough moves from step 34 to step 100 (~3×), yet **new-fact accuracy at the trough
+  is nearly constant (36–44%)**. Fewer new facts → trough later in their learning
+  curve (125 individuals: 89% new-fact recall at the trough; 500: 38%).
+- **The collapse is hiding, not erasure.** At the trough of the minimal model, 93% of
+  A still rank their correct answer first *within their half* despite ~17% accuracy;
+  in the controlled Transformer, 86% still rank correct-first-within-half at 12%
+  accuracy. The readout of A's answers barely changes (~5–10%) while predictions mass
+  onto the new half.
+- **Causal confirmation.** **Subtracting the common component of the logit change
+  removes the collapse entirely** (A stays near-perfect, only slow decline remains);
+  keeping *only* the common component reproduces collapse + recovery.
+- **The repair works on a real LM.** Removing the **top singular direction** of each
+  update restores old-fact recall on OLMo-2: synthetic 0.28→0.77 (trough), real
+  entities 0.73→0.88 — while a random-direction control does nothing. Crucially it is
+  **not a training rewind**: at matched new-fact accuracy the edited model recalls
+  *more* old facts than the trained one (e.g. 88% vs 81%).
+- **The generalization–recovery trade-off.** With **real entities** (whose subjects
+  predict their answers) old facts **never recover** and keep declining: the shared
+  direction keeps *helping* new-fact recall, so the shift is never withdrawn. What
+  makes the model generalize to new facts is exactly what stops it recovering old
+  ones.
+
+## Ablations
+
+- **Three-ingredient ablation:** remove key-sharing ($\alpha{=}0$ → no collapse),
+  answer-concentration (whole-vocab answers → only gradual forgetting), or
+  normalization (ReLU/no-norm → collapse never recovers) — each is necessary.
+- **Where the shift is written (controlled Transformer):** attention **value+output**
+  projections carry **84%** of the common shift (query+key 11%, embeddings 2%,
+  LayerNorms 1%, unembedding 0%). With MLP blocks the shift splits MLP 46% /
+  value+output 47% — i.e. it lives in the **associative-memory** weights, not the
+  attention routing.
+- **Remove the shared column $\Delta W_1\mu\mu^\top$:** lifts the trough from 0.17 to
+  **1.00**, at the cost of slowing new-fact learning (0.59 vs 0.99 at step 200).
+- **Top-direction edit magnitude:** the removed direction holds only ~**8–15%** of the
+  update's squared norm, yet its cosine with the common shift is **0.75–0.97** at the
+  trough — a tiny, well-localized slice.
+- **Replay vs erosion:** replaying 16/128 old facts lifts the trough (0.17→0.50) but
+  the *final* accuracy only 0.54→0.62 — replay fights the shift but **cannot touch the
+  fact-specific erosion**, which is why ever-larger replay buffers are needed.
+- **Freezing the readout** $W_2$ raises recovered accuracy 0.56→0.61 (part of the
+  new-answer bias is stored there).
+- **Interference is geometric, not random:** wrongly-recalled A facts name the
+  *closest new key's* answer ~2× as often as a random new answer.
+
+## Drawbacks / Limitations
+
+- **Narrow to factual recall** (first-token accuracy); not tested on reasoning or
+  skills.
+- **One real pretrained model** (OLMo-2 1B), and the synthetic-vs-real-entity
+  recovery difference is attributed to "what subjects reveal about answers," but the
+  two conditions differ in other ways too.
+- The authors concede **normalization-driven recovery is likely weaker on real data**
+  than in the minimal model (though collapse may be more general).
+- The theory is **gradient-flow**: the *depth* of the collapse lies outside it (there,
+  LR only rescales time), yet empirically depth grows with LR.
+- The top-direction repair **reduces new-fact accuracy** (that direction also carries
+  the shared signal that helps generalization).
+
+## Overall Contribution
+
+Forgetting during finetuning **decomposes into two processes on different
+timescales** — a shared, reversible *common shift* (hiding, driven by shared key
+structure + concentrated new answers + normalization, and withdrawn once the new
+facts are learned) and a slow, irreversible *fact-specific drift* (true erosion) —
+and **only the second is catastrophic**; removing a single shared direction from each
+weight update **recovers the hidden facts in a real pretrained LM** without replay,
+prompts, or probes.
+
+## Connections to other chapters
+
+- **[[not-forgetting]] (Ch 8).** This is the mechanistic "why" under that chapter's
+  "how." Ch 8's three knobs — KL, replay, post-RL consolidation SFT — are now
+  explicable: **replay pushes back on the common shift** (so it lifts the trough) but
+  **cannot stop fact-specific erosion** (so final accuracy barely moves), which is
+  exactly this paper's replay ablation. The "stability gap" (sharp early drop then
+  return) that Ch 8 treats as a nuisance *is* the common-shift collapse/recovery
+  cycle. And Ch 8's warning that "SFT2 cannot recover what RL never discovered" has a
+  crisp analogue here: you can un-hide, but you cannot un-erode.
+- **[[code-world-models]] (Ch 2) / the SFT→RL→SFT loop.** The
+  **generalization–recovery trade-off** is a precise, mechanistic statement of a
+  finetuning hazard the consolidation loop is trying to manage: updates that
+  generalize (shared direction keeps helping) are the ones that *prevent* old-skill
+  recovery.
+- **Normalization / architecture.** A rare case where **RMSNorm geometry is
+  load-bearing for a learning phenomenon**: the norm's Jacobian removes the radial
+  error component, and that removed component is exactly what creates the restoring
+  force. A nice counterpoint to the architecture chapters that treat norms as
+  stabilizers only.
+- **Safety / alignment.** It operationalizes "loss of task alignment" as a concrete,
+  reversible shift — implying safety behaviors "forgotten" during finetuning may be
+  merely **hidden and recoverable** (a weight-edit un-forgets them), which cuts both
+  ways for robustness audits and adversarial un-suppression.
+
+## Takeaways / when to use it
+
+- **Before you trust a forgetting number, ask hiding or erasure.** Check whether the
+  old answer still ranks first *within its region*, or whether a few replay steps / a
+  prompt change recovers it. If so, it is spurious — don't over-correct.
+- **If finetuning on facts whose answers "say nothing" about their subjects**,
+  expect a transient collapse that **self-heals** if you keep training — don't abort
+  at the trough.
+- **To recover hidden knowledge cheaply**, try **removing the top singular direction
+  of the finetuning weight update** — internals-free, replay-free, and it
+  out-recalls a matched-progress rewind (at some cost to new-fact accuracy).
+- **For this project (world-simulator).** When continually updating a simulator on
+  fresh market facts, the distinction is operational: a dip in old-regime recall
+  right after an update may be reversible hiding, not lost knowledge — budget for the
+  recovery phase rather than immediately rolling back, but watch for the
+  *irreversible* fact-specific drift that replay cannot fix.
+
+> **The one line to carry out of the chapter.**
+> $$\boxed{\;\text{forgetting} \;=\; \underbrace{\text{common shift}}_{\text{reversible hiding}} \;+\; \underbrace{\text{fact-specific drift}}_{\text{catastrophic erosion}}\;}$$
+> Old memories that move *together* are only hidden — normalization withdraws the
+> shift once the new facts are learned, so recall recovers with no replay at all;
+> old memories that move *apart* are truly eroded. Subtract the one shared direction
+> from each weight update and you un-hide the first without touching the second.

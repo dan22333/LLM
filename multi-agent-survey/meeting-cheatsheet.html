@@ -1,0 +1,770 @@
+<title>Multi-Agent LLM Orchestration — Meeting Cheat-Sheet</title>
+<style>
+  :root {
+    --ground: #F5F6F7;
+    --paper: #FFFFFF;
+    --ink: #14171C;
+    --ink-soft: #454C55;
+    --ink-faint: #6B747E;
+    --rule: #DCE0E4;
+    --rule-soft: #E8EBEE;
+    --accent: #0C6E64;
+    --accent-soft: #E3F0ED;
+    --signal: #9A5A06;
+    --signal-soft: #F6ECDC;
+    --code-bg: #EEF1F2;
+    --shadow: 0 1px 2px rgba(20,23,28,.04), 0 6px 20px rgba(20,23,28,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #111418;
+      --paper: #1A1E24;
+      --ink: #E7EAED;
+      --ink-soft: #B3BAC2;
+      --ink-faint: #828B95;
+      --rule: #2C333B;
+      --rule-soft: #242A31;
+      --accent: #4FD0C2;
+      --accent-soft: #10302D;
+      --signal: #E0A24C;
+      --signal-soft: #332616;
+      --code-bg: #232931;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="light"] {
+    --ground: #F5F6F7; --paper: #FFFFFF; --ink: #14171C; --ink-soft: #454C55;
+    --ink-faint: #6B747E; --rule: #DCE0E4; --rule-soft: #E8EBEE; --accent: #0C6E64;
+    --accent-soft: #E3F0ED; --signal: #9A5A06; --signal-soft: #F6ECDC; --code-bg: #EEF1F2;
+    --shadow: 0 1px 2px rgba(20,23,28,.04), 0 6px 20px rgba(20,23,28,.05);
+  }
+  :root[data-theme="dark"] {
+    --ground: #111418; --paper: #1A1E24; --ink: #E7EAED; --ink-soft: #B3BAC2;
+    --ink-faint: #828B95; --rule: #2C333B; --rule-soft: #242A31; --accent: #4FD0C2;
+    --accent-soft: #10302D; --signal: #E0A24C; --signal-soft: #332616; --code-bg: #232931;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    font-size: 16px;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 56px 28px 96px; }
+
+  /* ---- type roles ---- */
+  .mono { font-family: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace; }
+  .eyebrow {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: .72rem; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--accent); font-weight: 600;
+  }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; text-wrap: balance; line-height: 1.18; }
+  h1 { font-size: 2.1rem; margin: .3em 0 .1em; letter-spacing: -.01em; }
+  h2 { font-size: 1.5rem; margin: 0 0 .1em; }
+  h3 { font-size: 1.1rem; margin: 0; }
+  p { margin: .5em 0; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--rule); }
+
+  header.top { border-bottom: 2px solid var(--ink); padding-bottom: 22px; margin-bottom: 8px; }
+  .sub { color: var(--ink-soft); font-size: 1.02rem; max-width: 62ch; }
+  .meta-row {
+    display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 16px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .74rem;
+    color: var(--ink-faint); letter-spacing: .03em;
+  }
+
+  section { margin-top: 52px; }
+  .sec-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 20px; }
+  .sec-head .num {
+    font-family: ui-monospace, Menlo, monospace; font-size: .8rem; color: var(--ink-faint);
+    border: 1px solid var(--rule); border-radius: 4px; padding: 2px 7px; flex: none;
+  }
+
+  /* ---- the big headline strip ---- */
+  .thesis {
+    background: var(--accent-soft); border: 1px solid var(--accent);
+    border-radius: 10px; padding: 20px 22px; margin-top: 24px;
+  }
+  .thesis p { margin: 0; font-size: 1.06rem; }
+  .thesis strong { color: var(--accent); }
+
+  .agenda {
+    margin-top: 20px; background: var(--paper); border: 1px solid var(--rule);
+    border-radius: 10px; padding: 16px 20px; box-shadow: var(--shadow);
+  }
+  .agenda-lab {
+    font-family: ui-monospace, Menlo, monospace; font-size: .66rem; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 10px;
+  }
+  .agenda ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; }
+  @media (max-width: 620px) { .agenda ol { grid-template-columns: 1fr; } }
+  .agenda li { font-size: .92rem; display: flex; gap: 10px; align-items: baseline; }
+  .agenda .an { font-family: ui-monospace, Menlo, monospace; font-size: .72rem; color: var(--ink-faint); flex: none; }
+
+  /* ---- old vs new compare ---- */
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 680px) { .compare { grid-template-columns: 1fr; } }
+  .col {
+    background: var(--paper); border: 1px solid var(--rule); border-radius: 10px;
+    padding: 20px 20px 8px; box-shadow: var(--shadow);
+  }
+  .col.new { border-color: var(--accent); }
+  .col h3 { margin-bottom: 4px; }
+  .col .tag {
+    font-family: ui-monospace, Menlo, monospace; font-size: .68rem; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--ink-faint);
+  }
+  .col.new .tag { color: var(--accent); }
+  ul.tight { list-style: none; padding: 0; margin: 12px 0 10px; }
+  ul.tight li { padding: 7px 0 7px 20px; position: relative; border-top: 1px solid var(--rule-soft); font-size: .95rem; }
+  ul.tight li:first-child { border-top: none; }
+  ul.tight li::before { content: "–"; position: absolute; left: 2px; color: var(--ink-faint); }
+  .col.new ul.tight li::before { content: "→"; color: var(--accent); }
+
+  /* ---- numbered flow ---- */
+  ol.flow { list-style: none; counter-reset: s; padding: 0; margin: 20px 0 0; }
+  ol.flow li {
+    counter-increment: s; position: relative; padding: 0 0 18px 46px; margin: 0;
+  }
+  ol.flow li::before {
+    content: counter(s); position: absolute; left: 0; top: -2px;
+    font-family: ui-monospace, Menlo, monospace; font-size: .8rem; font-weight: 600;
+    width: 30px; height: 30px; display: grid; place-items: center;
+    background: var(--paper); color: var(--accent);
+    border: 1.5px solid var(--accent); border-radius: 50%;
+  }
+  ol.flow li:not(:last-child)::after {
+    content: ""; position: absolute; left: 14.5px; top: 30px; bottom: 2px;
+    width: 1.5px; background: var(--rule);
+  }
+  ol.flow b { color: var(--ink); }
+
+  /* ---- callout (answers to the specific Qs) ---- */
+  .callout {
+    background: var(--paper); border: 1px solid var(--rule); border-left: 4px solid var(--accent);
+    border-radius: 8px; padding: 18px 20px; margin-top: 18px; box-shadow: var(--shadow);
+  }
+  .callout .q {
+    font-family: Georgia, serif; font-style: italic; font-size: 1.08rem;
+    color: var(--ink); margin-bottom: 8px;
+  }
+  .callout .q::before { content: "Q  "; font-family: ui-monospace, Menlo, monospace; font-style: normal; color: var(--accent); font-weight: 700; }
+
+  code {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    background: var(--code-bg); padding: 1px 6px; border-radius: 4px; font-size: .86em;
+  }
+
+  /* step-by-step stop mechanisms */
+  .mech {
+    background: var(--paper); border: 1px solid var(--rule); border-radius: 10px;
+    padding: 16px 18px 14px; margin-top: 14px; box-shadow: var(--shadow);
+  }
+  .mech .mh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
+  .mech .mname { font-family: Georgia, serif; font-size: 1.1rem; font-weight: 700; }
+  .mech .mkind {
+    font-family: ui-monospace, Menlo, monospace; font-size: .64rem; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--accent); background: var(--accent-soft);
+    padding: 2px 8px; border-radius: 20px;
+  }
+  .mech .msrc { font-family: ui-monospace, Menlo, monospace; font-size: .68rem; color: var(--ink-faint); margin-left: auto; }
+  .mech .gist { font-size: .9rem; color: var(--ink-soft); margin: 7px 0 2px; }
+  .mech ol.steps { list-style: none; counter-reset: m; padding: 0; margin: 10px 0 0; }
+  .mech ol.steps li {
+    counter-increment: m; position: relative; padding: 6px 0 6px 30px;
+    font-size: .9rem; border-top: 1px solid var(--rule-soft);
+  }
+  .mech ol.steps li:first-child { border-top: none; }
+  .mech ol.steps li::before {
+    content: counter(m); position: absolute; left: 0; top: 6px;
+    font-family: ui-monospace, Menlo, monospace; font-size: .66rem; font-weight: 700;
+    width: 19px; height: 19px; display: grid; place-items: center;
+    color: var(--accent); border: 1.5px solid var(--accent); border-radius: 50%;
+  }
+  .mech .test {
+    margin-top: 11px; padding: 9px 12px; border-radius: 7px;
+    background: var(--signal-soft); border: 1px solid var(--signal);
+    font-size: .88rem;
+  }
+  .mech .test b { color: var(--signal); font-family: ui-monospace, Menlo, monospace; font-size: .76rem; letter-spacing: .06em; text-transform: uppercase; }
+  .num-hi { color: var(--signal); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* worked-example tables */
+  .worked { margin-top: 14px; }
+  .worked .wlab {
+    font-family: ui-monospace, Menlo, monospace; font-size: .66rem; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 7px;
+  }
+  .tscroll { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; }
+  table.wt { border-collapse: collapse; width: 100%; font-size: .86rem; min-width: 440px; }
+  table.wt th, table.wt td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
+  table.wt thead th {
+    font-family: ui-monospace, Menlo, monospace; font-size: .66rem; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--ink-faint); background: var(--rule-soft); font-weight: 600;
+  }
+  table.wt tbody tr:last-child td { border-bottom: none; }
+  table.wt td:first-child { font-family: ui-monospace, Menlo, monospace; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  table.wt td .team { font-family: ui-monospace, Menlo, monospace; color: var(--accent); font-weight: 600; }
+  table.wt .ent { color: var(--signal); font-weight: 700; }
+
+  /* ---- paper cards ---- */
+  .year-band {
+    display: flex; align-items: center; gap: 12px; margin: 34px 0 4px;
+  }
+  .year-band .yr {
+    font-family: Georgia, serif; font-size: 1.3rem; font-weight: 700; color: var(--ink);
+  }
+  .year-band .line { flex: 1; height: 1px; background: var(--rule); }
+  .year-band .hot {
+    font-family: ui-monospace, Menlo, monospace; font-size: .68rem; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--signal); background: var(--signal-soft);
+    padding: 3px 8px; border-radius: 20px;
+  }
+
+  .card {
+    background: var(--paper); border: 1px solid var(--rule); border-radius: 10px;
+    padding: 18px 20px; margin-top: 14px; box-shadow: var(--shadow);
+  }
+  .card .hd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+  .card .name { font-family: Georgia, serif; font-size: 1.15rem; font-weight: 700; }
+  .card .venue {
+    font-family: ui-monospace, Menlo, monospace; font-size: .7rem; color: var(--ink-faint);
+    letter-spacing: .03em;
+  }
+  .card .pill {
+    font-family: ui-monospace, Menlo, monospace; font-size: .64rem; letter-spacing: .08em;
+    text-transform: uppercase; padding: 2px 8px; border-radius: 20px;
+    border: 1px solid var(--rule); color: var(--ink-faint);
+  }
+  .card .pill.budget { color: var(--accent); border-color: var(--accent); }
+  .card .one { font-size: .95rem; color: var(--ink-soft); margin: 8px 0 0; }
+  .card dl { margin: 12px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; }
+  .card dt {
+    font-family: ui-monospace, Menlo, monospace; font-size: .68rem; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--ink-faint); padding-top: 2px;
+  }
+  .card dd { margin: 0; font-size: .92rem; }
+  .card dd .win { color: var(--signal); font-weight: 700; }
+  .card .src {
+    display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center;
+    margin-top: 13px; padding-top: 11px; border-top: 1px solid var(--rule-soft);
+    font-size: .8rem; color: var(--ink-soft);
+  }
+  .card .src .grp { font-weight: 600; color: var(--ink); }
+  .card .src .str {
+    font-family: ui-monospace, Menlo, monospace; font-size: .64rem; letter-spacing: .06em;
+    text-transform: uppercase; padding: 2px 8px; border-radius: 20px; margin-left: auto;
+  }
+  .str.s3 { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
+  .str.s2 { background: var(--signal-soft); color: var(--signal); border: 1px solid var(--signal); }
+  .str.s1 { background: var(--rule-soft); color: var(--ink-faint); border: 1px solid var(--rule); }
+
+  /* benchmark categories */
+  .benchgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+  @media (max-width: 680px) { .benchgrid { grid-template-columns: 1fr; } }
+  .bcat {
+    background: var(--paper); border: 1px solid var(--rule); border-radius: 10px;
+    padding: 15px 17px; box-shadow: var(--shadow);
+  }
+  .bcat .btitle { font-family: Georgia, serif; font-size: 1.05rem; font-weight: 700; display: flex; align-items: baseline; gap: 8px; }
+  .bcat .bq { font-size: .85rem; color: var(--ink-soft); margin: 4px 0 10px; }
+  .bcat .sets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .bcat .set {
+    font-family: ui-monospace, Menlo, monospace; font-size: .72rem;
+    background: var(--code-bg); color: var(--ink); padding: 3px 8px; border-radius: 5px;
+    border: 1px solid var(--rule);
+  }
+  .bcat .set b { color: var(--accent); font-weight: 700; }
+  .bcat .note { font-size: .82rem; color: var(--ink-faint); margin: 9px 0 0; }
+
+  /* leaders */
+  .leaders { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+  @media (max-width: 680px) { .leaders { grid-template-columns: 1fr; } }
+  .lead {
+    background: var(--paper); border: 1px solid var(--rule); border-radius: 10px;
+    padding: 15px 17px; box-shadow: var(--shadow);
+  }
+  .lead .who { font-family: Georgia, serif; font-size: 1.02rem; font-weight: 700; }
+  .lead .where { font-family: ui-monospace, Menlo, monospace; font-size: .68rem; color: var(--accent); letter-spacing: .04em; margin: 2px 0 7px; }
+  .lead p { margin: 0; font-size: .88rem; color: var(--ink-soft); }
+  .lead.flag { border-color: var(--accent); border-left-width: 4px; }
+
+  .frontier { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 680px) { .frontier { grid-template-columns: 1fr; } }
+  .mini { background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 18px; box-shadow: var(--shadow); }
+  .mini h3 { font-family: Georgia, serif; font-size: 1rem; margin-bottom: 6px; }
+  .mini p { font-size: .9rem; margin: 0; color: var(--ink-soft); }
+  .mini .lab { font-family: ui-monospace, Menlo, monospace; font-size: .66rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+
+  .closer {
+    margin-top: 40px; padding: 22px 24px; border-radius: 10px;
+    background: var(--ink); color: var(--ground);
+  }
+  @media (prefers-color-scheme: dark) { .closer { background: #000; } }
+  :root[data-theme="dark"] .closer { background: #000; }
+  :root[data-theme="light"] .closer { background: var(--ink); }
+  .closer .eyebrow { color: var(--signal); }
+  .closer p { font-family: Georgia, serif; font-size: 1.15rem; margin: 8px 0 0; line-height: 1.5; }
+
+  @media print {
+    body { background: #fff; color: #000; font-size: 11pt; }
+    .card, .col, .callout, .mini { box-shadow: none; break-inside: avoid; }
+    section { break-inside: avoid-page; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header class="top">
+    <div class="eyebrow">Meeting Prep · Budget-Aware Multi-Agent LLM Systems</div>
+    <h1>The field, on one page</h1>
+    <p class="sub">What the old hand-wired era did, what the learned-controller era does instead, and the specific papers — 2026 first — with the mechanics you asked about spelled out.</p>
+    <div class="meta-row">
+      <span>FOR: Google / Weizmann meeting</span>
+      <span>SCOPE: 2023–24 → 2026</span>
+      <span>SOURCE: multi-agent-llm-survey</span>
+    </div>
+  </header>
+
+  <div class="thesis">
+    <p>A learned <strong>controller</strong> now reads each query and decides — on the fly — <strong>which models</strong> to use, <strong>how to wire them</strong>, and <strong>when to stop</strong>, all under a cost budget. Same accuracy, <strong>50–95% cheaper</strong>. That is the whole shift.</p>
+  </div>
+
+  <nav class="agenda" aria-label="Contents">
+    <div class="agenda-lab">Agenda</div>
+    <ol>
+      <li><span class="an">01</span> Old vs. new methodology</li>
+      <li><span class="an">02</span> How a system knows when to stop</li>
+      <li><span class="an">03</span> The two papers in focus — S1-MAS &amp; FutureWeaver</li>
+      <li><span class="an">04</span> Two mechanics worked through — the ILP &amp; entropy</li>
+      <li><span class="an">05</span> Problems &amp; datasets the field runs on</li>
+      <li><span class="an">06</span> The paper map — 2026 first</li>
+      <li><span class="an">07</span> Who is leading the research</li>
+      <li><span class="an">08</span> What's still open</li>
+    </ol>
+  </nav>
+
+  <!-- 1 — OLD vs NEW -->
+  <section>
+    <div class="sec-head"><span class="num">01</span><h2>Old way vs. new methodology</h2></div>
+    <div class="compare">
+      <div class="col old">
+        <div class="tag">2023–24 · Hand-wired</div>
+        <h3>A human froze every choice</h3>
+        <ul class="tight">
+          <li>Pick a framework (AutoGen, MetaGPT, ChatDev) with a <b>fixed org chart</b></li>
+          <li>Pick agent count + topology <b>by hand</b>, same for every query</li>
+          <li><b>One model</b> (GPT-4) for every agent — homogeneous</li>
+          <li><b>Fixed rounds</b> ("debate 3× then vote"), regardless of difficulty</li>
+          <li>Seed idea: <b>FrugalGPT cascade</b> — try cheap first, escalate if bad</li>
+        </ul>
+        <p style="font-size:.88rem;color:var(--ink-faint);padding-bottom:10px;">Wasteful on easy queries, under-powered on hard ones, re-tuned by hand per task.</p>
+      </div>
+      <div class="col new">
+        <div class="tag">2025–26 · Learned controller</div>
+        <h3>A policy decides per query</h3>
+        <ul class="tight">
+          <li>Embed the query → a <b>~384-number fingerprint</b> of kind + difficulty</li>
+          <li><b>Provision:</b> pick a heterogeneous model set, cheap→frontier, tiered by cost</li>
+          <li><b>Wire:</b> choose the topology (line / hub / critique-loop) for that query</li>
+          <li>Enforce a <b>budget</b> — hard (ILP) or soft (RL reward)</li>
+          <li><b>Terminate adaptively</b> — stop when it's confident, not on a fixed count</li>
+        </ul>
+        <p style="font-size:.88rem;color:var(--accent);padding-bottom:10px;">The field's name for the core move: <b>"provision-then-wire."</b></p>
+      </div>
+    </div>
+
+    <div style="margin-top:22px;">
+      <div class="eyebrow" style="margin-bottom:4px;">The runtime loop, concretely</div>
+      <ol class="flow">
+        <li><b>Query → vector.</b> A small embedder turns text into numbers the controller reads (not the raw words).</li>
+        <li><b>Pick the cast.</b> From a model pool with known $/token prices, choose which models — cheap ones for easy, frontier for hard — under budget B.</li>
+        <li><b>Pick the org chart.</b> Wire the chosen models into a shape; math tends to get critique-loops, code gets simple lines.</li>
+        <li><b>Run as chained API calls.</b> "Multi-agent" = 2–4 sequential calls where each reads the previous one's text. One proposes, one checks, the first revises.</li>
+        <li><b>Stop when confident</b> (see box below) — no fixed round count.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 2 — HOW DOES IT STOP -->
+  <section>
+    <div class="sec-head"><span class="num">02</span><h2>How does it technically know when to stop?</h2></div>
+    <p class="sub" style="max-width:70ch;">It is <b>not</b> turning answers into vectors and comparing geometry. There are four concrete mechanisms — two are hard-coded rules on a tally, two are learned policies. Here is each, step by step.</p>
+
+    <div class="mech">
+      <div class="mh"><span class="mname">1 · Count the votes</span><span class="mkind">hard rule</span><span class="msrc">DyLAN</span></div>
+      <p class="gist">A deterministic quorum check on the answers — no model call, no learning.</p>
+      <ol class="steps">
+        <li>Agents run in <b>rounds</b> ("layers"). Each round, every active agent emits a final answer.</li>
+        <li>After the round, normalize the answers (e.g. strip formatting) and <b>tally how many agents gave each distinct answer.</b></li>
+        <li>Take the top answer's count and divide by the number of agents → the agreement fraction.</li>
+        <li>If that fraction clears the threshold, halt and return it. Else run another round (agents revise seeing each other's outputs) and re-tally.</li>
+      </ol>
+      <div class="test"><b>stop test:</b> &nbsp;<code>agree_fraction &gt; 2/3</code> → terminate. The ⅔ comes from Byzantine fault tolerance (a quorum safe against up to ⅓ bad nodes).</div>
+    </div>
+
+    <div class="mech">
+      <div class="mh"><span class="mname">2 · Learned STOP action</span><span class="mkind">trained policy</span><span class="msrc">S1-MAS</span></div>
+      <p class="gist">A tiny controller chooses an action each step; "terminate" is one option it was trained to pick at the right time.</p>
+      <ol class="steps">
+        <li>The controller's action menu is fixed: <code>{Solve, Decompose, Review, Repair, Contrast, … , TERMINATE}</code>.</li>
+        <li>Each step it reads the <b>state</b> — the current candidate answer, which inspection conditions are still unchecked, and the reader's evidence — and outputs a score over the menu.</li>
+        <li>It picks the top-scoring action. If reasoning is still needed it picks a reasoning task; if everything checks out it picks <code>TERMINATE</code>.</li>
+        <li>How it "learned" the timing: in training, terminating <em>after</em> all conditions passed was rewarded (correct + cheap); terminating early with conditions still open was penalized.</li>
+      </ol>
+      <div class="test"><b>stop test:</b> &nbsp;the trained policy emits <code>TERMINATE</code> ≈ "no unchecked inspection condition remains flagged." A learned decision each step, not a fixed number.</div>
+    </div>
+
+    <div class="mech">
+      <div class="mh"><span class="mname">3 · Early-exit operator</span><span class="mkind">trained policy</span><span class="msrc">MaAS</span></div>
+      <p class="gist">The system is a stack of up to 4 layers; "early-exit" is one selectable building block that ends the stack.</p>
+      <ol class="steps">
+        <li>At each layer a controller scores every operator in a pool: <code>{CoT, Debate, Self-Consistency, Self-Refine, Testing, … , EARLY-EXIT}</code>.</li>
+        <li>It activates operators in descending score until a cumulative-probability threshold is met for that layer.</li>
+        <li>If, for an <b>easy</b> query, early-exit scores highest and gets activated, the stack stops → the system finishes after layer 1 (<b>dynamic depth</b>).</li>
+        <li>For a <b>hard</b> query early-exit scores low, so the controller keeps activating reasoning operators through layers 2–4. It learned this by minimizing <code>−accuracy + λ·cost</code>: exiting early on easy inputs (where extra layers add cost but not accuracy) is rewarded.</li>
+      </ol>
+      <div class="test"><b>stop test:</b> &nbsp;the controller selects the <code>EARLY-EXIT</code> operator — trained to fire when more depth wouldn't improve the answer enough to justify the cost.</div>
+    </div>
+
+    <div class="mech">
+      <div class="mh"><span class="mname">4 · Measure the entropy (spread)</span><span class="mkind">computed signal</span><span class="msrc">Entropy paper</span></div>
+      <p class="gist">Turn the agents' (dis)agreement into a number, and read its shape over rounds.</p>
+      <ol class="steps">
+        <li>Each round, collect the distribution of answers across agents: <code>p_i</code> = fraction of agents giving answer <code>i</code>.</li>
+        <li>Compute <b>Shannon entropy</b> <code>H = −Σ p_i·log p_i</code>. Low H = everyone clustered on one answer; high H = scattered.</li>
+        <li>Track how H moves across rounds. Key finding: it's the <em>shape</em> that matters — a sudden <b>spike (peak entropy)</b> signals the system is degrading; <b>stable</b> entropy signals healthy convergence. This is readable by <b>round 1</b>.</li>
+        <li>Use it as a control rule: high-but-stable → let it continue; a peak → cut it off (or fall back to a single agent). The "Entropy Judger" picks the best of k candidates by entropy profile instead of majority vote.</li>
+      </ol>
+      <div class="test"><b>stop/route test:</b> &nbsp;threshold on the entropy trajectory — <code>stable low H</code> → converged, stop; <code>peak</code> → abort. A computed number, available early.</div>
+    </div>
+
+    <p style="font-size:.9rem;color:var(--ink-faint);margin-top:16px;">Bottom line: "confident" is <b>either a hard quorum rule on the vote tally (1, 4) or a trained policy that judged more compute won't change the answer (2, 3).</b> A principled theory of "enough compute" is still open.</p>
+  </section>
+
+  <!-- 3 — THE TWO PAPERS YOU ASKED ABOUT -->
+  <section>
+    <div class="sec-head"><span class="num">03</span><h2>The two papers you asked about</h2></div>
+
+    <div class="card">
+      <div class="hd">
+        <span class="name">S1-MAS</span>
+        <span class="pill budget">Budget</span>
+        <span class="venue">arXiv · Oct 2026 · preprint</span>
+      </div>
+      <p class="one"><b>"Stop paying a genius to do the bookkeeping."</b></p>
+      <dl>
+        <dt>Motivation</dt><dd>In old systems the <em>coordination</em> chatter — whose turn, what to check, when to stop — ran through the <em>same expensive model</em> doing the reasoning, and that chatter was the real token hog. Those are low-stakes, bounded choices; they don't need a frontier model.</dd>
+        <dt>Method</dt><dd>A <b>decision–evidence loop.</b> A tiny "System-1" controller (1) picks an unchecked inspection condition on the current answer; (2) a compact <b>reader</b> (Qwen3-0.6B) finds the relevant passages; (3) the controller picks the next task from a fixed set <code>{Solve, Decompose, Reverse, Review, Repair, Contrast}</code> or <b>terminates</b>; (4) <em>only</em> reasoning tasks go to the expensive worker (GPT-4o).</dd>
+        <dt>Results</dt><dd><span class="win">93.97%</span> avg accuracy (beats DyLAN & AgentVerse) at <span class="win">44.9–97.2% fewer tokens</span>, ~58–92% faster. Killer ablation: swap the tiny controller for a GPT controller → accuracy <em>drops</em> to 83% while tokens rise <span class="win">4.1×</span>. The expensive model was <em>worse AND costlier</em> at bookkeeping.</dd>
+        <dt>Limits</dt><dd>Mostly short-horizon QA/reasoning, not long tool-use; fixed task vocabulary; single worker model.</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <div class="hd">
+        <span class="name">FutureWeaver</span>
+        <span class="pill budget">Budget</span>
+        <span class="venue">arXiv · Dec 2025</span>
+      </div>
+      <p class="one"><b>"Don't spend your whole budget on step 1."</b></p>
+      <dl>
+        <dt>Motivation</dt><dd>Even with good models + wiring, you must decide <em>how to spread a fixed budget across the steps</em>. Reactive agents (ReAct) spend greedily and run dry. FutureWeaver treats inference as a <b>planning problem</b> under a budget.</dd>
+        <dt>Method</dt><dd>Offline, <b>5 rounds of self-play</b> abstract recurring patterns into reusable <b>collaboration modules</b>. At each step it scores candidate modules with <code>f = g + h</code>: <b>g</b> (short-term) = self-consistency + how similar past subqueries did; <b>h</b> (long-term) = <em>symbolically simulate</em> future trajectories to check "can I still finish within budget?" — <em>without paying to run them</em>. (This is A*/chess-engine lookahead applied to agent steps.)</dd>
+        <dt>Results</dt><dd>GAIA <span class="win">48.15%</span> vs ReAct 35.80% at $0.50/query; wins at <em>every</em> budget level and uses the budget more fully. Long-horizon lookahead helps most at higher budgets.</dd>
+        <dt>Limits</dt><dd>Module discovery is offline and benchmark-specific; absolute accuracies still modest.</dd>
+      </dl>
+    </div>
+
+    <div class="callout">
+      <div class="q">Do both of these help with budget?</div>
+      <p style="margin:0;font-size:.95rem;">Yes — but on <b>different axes.</b> <b>FutureWeaver</b> takes a fixed budget and <em>allocates it across time</em> (plan the spend). <b>S1-MAS</b> <em>shrinks the bill</em> by moving coordination off the expensive model. One is "spend the budget wisely over steps," the other is "stop wasting budget on cheap decisions."</p>
+    </div>
+  </section>
+
+  <!-- 4 — ILP + ENTROPY DEEP DIVES -->
+  <section>
+    <div class="sec-head"><span class="num">04</span><h2>Two mechanics, spelled out</h2></div>
+
+    <div class="callout">
+      <div class="q">How does the integer program (ILP) in BAMAS actually work — and does it only pick 2 models?</div>
+      <p style="margin:6px 0 0;font-size:.95rem;"><b>ILP = Integer Linear Programming:</b> a solver that picks yes/no (0/1) choices to maximize a sum under constraints — the same math airlines use to assign crews to flights.</p>
+      <p style="margin:10px 0 0;font-size:.95rem;">BAMAS sets it up as:</p>
+      <ul style="margin:8px 0;padding-left:20px;font-size:.92rem;">
+        <li><b>Variables:</b> how many agents, and which model each runs (each model's price is known: <code>cost = T_in·P_in + T_out·P_out</code>).</li>
+        <li><b>Maximize:</b> a quality weight W (models tiered by Chatbot-Arena rank), summed over chosen agents.</li>
+        <li><b>Subject to:</b> total cost <code>≤ B</code> &nbsp;and&nbsp; <code>≥ 2 agents</code>.</li>
+        <li><b>The trick:</b> weights are rigged so one higher-tier model beats any <em>affordable pile</em> of cheaper ones — so it won't use 5 cheap models when the budget can afford 1 good one.</li>
+      </ul>
+      <p style="margin:8px 0 0;font-size:.95rem;"><b>Key distinction:</b> "2 models" is the <b>menu</b> (nano + DeepSeek). The <b>team</b> is how many agents you build from it — and you can reuse a model, so a team can be <code>{DeepSeek, DeepSeek, nano}</code>. That repeats-allowed set is the <b>multiset</b> the ILP chooses.</p>
+
+      <div class="worked">
+        <div class="wlab">Worked example — same solver, 3 budgets (prices illustrative). Weights rigged: nano=1, DeepSeek=100</div>
+        <div class="tscroll">
+          <table class="wt">
+            <thead><tr><th>Budget B</th><th>What the solver does</th><th>Team it picks</th></tr></thead>
+            <tbody>
+              <tr><td>$0.0007<br>tight</td><td>Can't afford even 1 DeepSeek; forced cheap, must keep ≥2 agents.</td><td><span class="team">{nano, nano}</span><br>2 agents</td></tr>
+              <tr><td>$0.0015<br>mid</td><td>1 DeepSeek + 1 nano = $0.0013, score 101 — beats 5 nanos (score 5).</td><td><span class="team">{DeepSeek, nano}</span><br>2 agents</td></tr>
+              <tr><td>$0.0025<br>loose</td><td>Fit 2 DeepSeeks ($0.0020), add 1 nano in the leftover. Score 201.</td><td><span class="team">{DeepSeek, DeepSeek, nano}</span><br><b>3 agents</b></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p style="margin:12px 0 0;font-size:.92rem;"><b>So no — not always 2.</b> The <code>≥2</code> is a floor; at the loose budget it picked 3. And the rigged weight (100 &gt; any affordable pile of nanos) is why it never swaps "one good model" for "a crowd of cheap ones." Their <em>experiments</em> used only a <span class="num-hi">2</span>-model menu — a test limitation; with a realistic 20-model pool the combinations explode and the solver earns its keep.</p>
+    </div>
+
+    <div class="callout">
+      <div class="q">What did the Feb-2026 "Entropy Perspective" paper show, and how?</div>
+      <p style="margin:6px 0 0;font-size:.95rem;"><b>The idea:</b> "entropy" is just <em>one number saying how much the agents disagree.</em> With <code>pᵢ</code> = the fraction of agents giving answer <code>i</code>, compute <code>H = −Σ pᵢ·log pᵢ</code> → 0 means unanimous, higher means scattered.</p>
+
+      <div class="worked">
+        <div class="wlab">What "entropy" means — 6 agents answering one multiple-choice question</div>
+        <div class="tscroll">
+          <table class="wt">
+            <thead><tr><th>The 6 answers</th><th>Entropy H</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td>all 6 say C</td><td><span class="ent">0</span></td><td>total agreement — certain</td></tr>
+              <tr><td>3×A, 3×B</td><td><span class="ent">1.0 bit</span></td><td>evenly split — uncertain</td></tr>
+              <tr><td>2×A, 2×B, 2×C</td><td><span class="ent">1.58 bits</span></td><td>fully scattered — very uncertain</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p style="margin:12px 0 0;font-size:.92rem;">They logged <span class="num-hi">245</span> such features at <b>token</b>, <b>agent</b>, and <b>round</b> level, across 6 reasoning benchmarks + 2 agentic tasks. Two of these levels are easy to confuse — keep them apart:</p>
+      <div class="worked">
+        <div class="tscroll">
+          <table class="wt">
+            <thead><tr><th>Level</th><th>Entropy of…</th><th>Answers the question</th></tr></thead>
+            <tbody>
+              <tr><td>token</td><td>one agent's next-token probabilities as it writes (the softmax at each step)</td><td>"was <em>this</em> agent confident?"</td></tr>
+              <tr><td>agent</td><td>the spread of the k agents' <em>final</em> answers (the vote split)</td><td>"do the agents <em>agree</em>?"</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p style="margin:10px 0 0;font-size:.95rem;"><b>What they found (the results):</b></p>
+      <ul style="margin:8px 0;padding-left:20px;font-size:.92rem;">
+        <li>Single agents actually <b>beat the multi-agent system ~<span class="num-hi">43%</span> of the time</b> — collaboration is <em>not</em> universally good.</li>
+        <li>It's not "high bad / low good." <b>Peak entropy</b> (sudden disagreement spikes) <em>hurts</em>; <b>stable entropy</b> (steady, controlled uncertainty) <em>helps</em>.</li>
+        <li>The outcome is <b>largely decided in the first round</b> — so the signal is available <em>early</em> enough to route or cut off.</li>
+        <li>They built an <b>"Entropy Judger"</b> that picks the best of k candidates by entropy profile instead of majority vote — and it beat plain voting.</li>
+      </ul>
+      <p style="margin:8px 0 0;font-size:.95rem;"><b>Why it matters:</b> it turns inter-agent <em>disagreement</em> into a measured, runtime-usable control signal — the cleanest answer yet to "<em>when</em> does collaboration help, and when should you stop?"</p>
+    </div>
+  </section>
+
+  <!-- 5 — PROBLEMS & DATASETS -->
+  <section>
+    <div class="sec-head"><span class="num">05</span><h2>What problems &amp; datasets this field runs on</h2></div>
+    <p class="sub" style="max-width:72ch;">Almost everything is benchmarked on tasks with a <b>single verifiable answer</b> — that's deliberate: you can auto-score correctness and plot <em>accuracy vs. cost</em>, which is the whole game here. Four task families recur:</p>
+    <div class="benchgrid">
+      <div class="bcat">
+        <div class="btitle">🧮 Math reasoning</div>
+        <div class="bq">Word problems to competition math — one numeric answer.</div>
+        <div class="sets">
+          <span class="set"><b>GSM8K</b> grade-school</span>
+          <span class="set"><b>MATH</b> competition</span>
+          <span class="set">AQuA</span>
+          <span class="set">SVAMP</span>
+          <span class="set">MultiArith</span>
+          <span class="set">AIME olympiad</span>
+        </div>
+        <p class="note">The default proving ground — easy to score, difficulty dial from GSM8K (easy) to AIME (very hard).</p>
+      </div>
+      <div class="bcat">
+        <div class="btitle">💻 Code generation</div>
+        <div class="bq">Write a function; it's run against hidden unit tests (pass@1).</div>
+        <div class="sets">
+          <span class="set"><b>HumanEval</b> Python</span>
+          <span class="set"><b>MBPP</b> basic Python</span>
+          <span class="set">BigCodeBench</span>
+        </div>
+        <p class="note">Verifiable by execution, so a clean cost/accuracy signal. Favors "draft → test → repair" topologies.</p>
+      </div>
+      <div class="bcat">
+        <div class="btitle">📚 Knowledge &amp; QA</div>
+        <div class="bq">Multiple-choice or short-answer across many subjects.</div>
+        <div class="sets">
+          <span class="set"><b>MMLU</b> 57 subjects</span>
+          <span class="set">MMLU-Pro harder</span>
+          <span class="set">HotpotQA multi-hop</span>
+          <span class="set">DROP</span>
+          <span class="set">WebSRC</span>
+        </div>
+        <p class="note">Tests breadth/recall; HotpotQA adds multi-hop retrieval (chain facts across documents).</p>
+      </div>
+      <div class="bcat">
+        <div class="btitle">🛠️ Agentic / tool-use <span class="str s2" style="margin-left:4px;">the frontier</span></div>
+        <div class="bq">Multi-step tasks using web/tools; no single string answer.</div>
+        <div class="sets">
+          <span class="set"><b>GAIA</b> real assistant</span>
+          <span class="set">BrowseComp-Plus web</span>
+          <span class="set">WebShop</span>
+          <span class="set">LiveBench fresh</span>
+        </div>
+        <p class="note">The realistic, hard bucket — this is where budget-<em>planning</em> (FutureWeaver) and long-horizon work actually bite.</p>
+      </div>
+    </div>
+    <div class="callout" style="border-left-color:var(--signal);">
+      <p style="margin:0;font-size:.93rem;"><b>Two things to say in the room.</b> (1) The <em>reason</em> these dominate is measurability — a verifiable answer lets you plot the accuracy-vs-cost Pareto curve that every budget paper lives on. (2) That's also the <b>honest weakness</b>: they're mostly <em>short-horizon, single-answer</em> tasks. The "Stop Overvaluing Debate" critique showed several are near-saturated and gameable by plain self-consistency, and there's <b>no strong benchmark yet for long-horizon, open-ended, real deployment</b> — a genuine gap, and a possible contribution area.</p>
+    </div>
+  </section>
+
+  <!-- 6 — THE PAPERS, 2026 FIRST -->
+  <section>
+    <div class="sec-head"><span class="num">06</span><h2>The papers — 2026 first</h2></div>
+
+    <p class="sub" style="max-width:70ch;margin-bottom:4px;">Each card carries its <b>source group</b> and a strength read: <span class="str s3" style="margin:0;">top-tier</span> peer-reviewed / landmark · <span class="str s2" style="margin:0;">credible</span> strong venue or names, scope-limited · <span class="str s1" style="margin:0;">preprint</span> fresh, not yet vetted.</p>
+
+    <div class="year-band"><span class="yr">2026</span><span class="hot">freshest · name these</span><span class="line"></span></div>
+
+    <div class="card">
+      <div class="hd"><span class="name">S1-MAS</span><span class="pill budget">Budget</span><span class="venue">arXiv · Oct 2026</span></div>
+      <p class="one">Cheap "System-1" controller does routing/inspection/stopping; frontier model only reasons — isolating that <b>coordination, not reasoning, was the real token hog.</b> → <span class="win">up to ~95% token cut</span>, accuracy ↑. Clean causal ablation (GPT-controller is worse <em>and</em> 4.1× costlier). <em>(full detail §3)</em></p>
+      <div class="src"><span>📍</span><span class="grp">UESTC</span> — Univ. of Electronic Science &amp; Tech of China (Zhao Kang lab)<span class="str s1">preprint</span></div>
+    </div>
+    <div class="card">
+      <div class="hd"><span class="name">Entropy Perspective</span><span class="pill">When-does-it-help</span><span class="venue">arXiv · Feb 2026</span></div>
+      <p class="one">Treats a MAS as an information system and measures answer-spread (entropy) across 245 features. Finds single agents win ~43% of cases, that <em>peak</em> entropy hurts while <em>stable</em> entropy helps, and it's decided in round 1 → an early runtime stop/route signal. <em>(full detail §4)</em></p>
+      <div class="src"><span>📍</span><span class="grp">Chinese academia</span> (Zhao, Chen, Su)<span class="str s1">preprint</span></div>
+    </div>
+    <div class="card">
+      <div class="hd"><span class="name">BAMAS</span><span class="pill budget">Budget</span><span class="venue">AAAI 2026 · Oral · Nov 2025</span></div>
+      <p class="one">ILP picks models under a <b>hard</b> budget, then RL picks the topology. The <em>only</em> method here with a real budget guarantee (near-zero overruns). → <span class="win">up to ~86% cheaper</span> at matched accuracy. Caveat: proven on a tiny 2-model / 4-topology setup. <em>(ILP in §4)</em></p>
+      <div class="src"><span>📍</span><span class="grp">Peking University</span> SE group + UIUC + NTU/Tsinghua<span class="str s3">top-tier</span></div>
+    </div>
+    <div class="card">
+      <div class="hd"><span class="name">ARG-Designer</span><span class="pill">Topology</span><span class="venue">AAAI 2026 · Oral · Jul 2025</span></div>
+      <p class="one">Builds the team <b>from scratch</b> via autoregressive graph generation — decides how many agents, which roles (extensible pool), and which links, not just editing a fixed template. Most general design formulation to date; new roles drop in without retraining.</p>
+      <div class="src"><span>📍</span><span class="grp">Griffith University</span> (Shirui Pan, well-known GNN researcher) + Squirrel AI<span class="str s3">top-tier</span></div>
+    </div>
+    <div class="card">
+      <div class="hd"><span class="name">AgentBalance</span><span class="pill budget">Budget</span><span class="venue">arXiv · Dec 2025</span></div>
+      <p class="one"><b>Newly found — a 4th independent "provision-then-wire" paper, which strengthens the "this is now best practice" claim.</b> "Backbone-then-topology": heterogeneous-model pool + role matching, then adaptive topology via gating under <em>both</em> token-cost <em>and</em> latency budgets. → up to <span class="win">10%</span> gain at matched token cost, <span class="win">22%</span> at matched latency. Plugs into existing MAS.</p>
+      <div class="src"><span>📍</span><span class="grp">HKUST (Guangzhou)</span> — usail lab (Hao Liu)<span class="str s2">credible</span></div>
+    </div>
+    <div class="card">
+      <div class="hd"><span class="name">AgenTracer</span><span class="pill">Credit-assignment</span><span class="venue">arXiv · Sep 2025</span></div>
+      <p class="one"><b>Newly found — attacks the "credit assignment" open frontier directly.</b> When a multi-agent run fails, <em>which agent/step caused it?</em> Frontier LLMs score &lt;10% at this. AgenTracer-8B (trained via counterfactual replay + fault injection) <span class="win">beats Gemini-2.5-Pro &amp; Claude-4-Sonnet by ~18%</span> on failure attribution, and lifts MetaGPT/MaAS by 4.8–14.2% when used as a feedback loop.</p>
+      <div class="src"><span>📍</span><span class="grp">Guibin Zhang</span> et al. (NUS / Shanghai AI Lab) + Shuicheng Yan<span class="str s2">credible</span></div>
+    </div>
+
+    <div class="year-band"><span class="yr">2025</span><span class="line"></span></div>
+
+    <div class="card">
+      <div class="hd"><span class="name">MasRouter</span><span class="pill budget">Budget</span><span class="venue">ACL 2025 · Main · Feb 2025</span></div>
+      <p class="one">One trained net routes query → {collaboration mode + roles + per-agent model} in a cascaded controller (variational mode selector → role allocator → LLM router). The reference point for learned routing. Cost is a <em>soft</em> penalty. → 17–28% overhead cut, slight accuracy gain.</p>
+      <div class="src"><span>📍</span><span class="grp">Tongji</span> + Wuhan Univ + NTU + IDEA (Guibin Zhang group)<span class="str s3">top-tier</span></div>
+    </div>
+    <div class="card">
+      <div class="hd"><span class="name">FutureWeaver</span><span class="pill budget">Budget</span><span class="venue">COLM 2026 · (arXiv Dec 2025)</span></div>
+      <p class="one">Plans <em>when</em> to spend compute across steps: scores candidate collaboration modules with short-term value + <b>symbolic lookahead</b> estimating "can I still finish within budget?" without paying to simulate. → dominates ReAct at every budget (GAIA 48% vs 36% at $0.50). <em>(full detail §3)</em></p>
+      <div class="src"><span>📍</span><span class="grp">UC Davis</span> (Muhao Chen, strong NLP lab) + Greenshoe Inc.<span class="str s2">credible</span></div>
+    </div>
+    <div class="card">
+      <div class="hd"><span class="name">MaAS</span><span class="pill">Machine-design</span><span class="venue">ICML 2025 · Oral</span></div>
+      <p class="one">Don't find one best system — learn a <b>distribution</b> over architectures ("agentic supernet") and sample a per-query subnetwork with an early-exit operator for dynamic depth. 6–45% of baseline cost while beating them. The purest query-adaptive-compute paper.</p>
+      <div class="src"><span>📍</span><span class="grp">Guibin Zhang group</span> (Tongji / Shanghai AI Lab / NUS)<span class="str s3">top-tier</span></div>
+    </div>
+    <div class="card">
+      <div class="hd"><span class="name">AFlow</span><span class="pill">Machine-design</span><span class="venue">ICLR 2025 · Oral</span></div>
+      <p class="one">Workflow-as-<b>code</b> searched by Monte Carlo Tree Search with an LLM optimizer editing the code. Small models hit GPT-4o quality at <span class="win">~4.5%</span> of its cost. Widely used, fully open-source.</p>
+      <div class="src"><span>📍</span><span class="grp">DeepWisdom</span> (the MetaGPT team, Chenglin Wu) + HKUST(GZ)<span class="str s3">top-tier</span></div>
+    </div>
+    <div class="card">
+      <div class="hd"><span class="name">G-Designer</span><span class="pill">Topology</span><span class="venue">ICML 2025</span></div>
+      <p class="one">Learns the communication graph with a variational graph auto-encoder; up to 95% token cut, only 0.3% accuracy drop under adversarial agents. The reference for <em>learned</em> (vs heuristic) topology.</p>
+      <div class="src"><span>📍</span><span class="grp">Guibin Zhang group</span> (Tongji / HKUST / UNC)<span class="str s3">top-tier</span></div>
+    </div>
+    <div class="card">
+      <div class="hd"><span class="name">MAS-GPT</span><span class="pill">Machine-design</span><span class="venue">arXiv · Mar 2025</span></div>
+      <p class="one">Fine-tunes <em>one</em> LLM to emit a whole executable multi-agent program in a single forward pass — no per-query search loop. Wins across 9 benchmarks × 5 backbones.</p>
+      <div class="src"><span>📍</span><span class="grp">SJTU + Shanghai AI Lab</span> (Rui Ye, Siheng Chen)<span class="str s2">credible</span></div>
+    </div>
+
+    <div class="year-band"><span class="yr">The honest / verification turn</span><span class="line"></span></div>
+    <div class="card">
+      <div class="hd"><span class="name">Stop Overvaluing Multi-Agent Debate</span><span class="pill">Critique</span><span class="venue">arXiv · 2025</span></div>
+      <p class="one"><b>Cite this to show you're not naïve:</b> under <em>budget-matched</em> comparison (5 methods × 9 benchmarks × 4 models), debate often fails to beat plain Chain-of-Thought / Self-Consistency. The real lever is <b>model heterogeneity</b> — use <em>different</em> models.</p>
+      <div class="src"><span>📍</span><span class="grp">Shanghai AI Lab</span> (Shuyue Hu) + Penn State + NWPU<span class="str s2">credible</span></div>
+    </div>
+    <div class="card">
+      <div class="hd"><span class="name">Sample, Scrutinize &amp; Scale</span><span class="pill">Verification</span><span class="venue">ICML 2025</span></div>
+      <p class="one"><b>A Google paper — name it in the room.</b> Sample many answers then self-verify; verification accuracy <em>improves</em> as the pool grows. Pushed Gemini 1.5 Pro above o1-Preview with no fine-tuning. Reframes debate as a search-plus-verification problem.</p>
+      <div class="src"><span>📍</span><span class="grp">Google Research</span> (Eric Zhao, Awasthi, Gollapudi)<span class="str s3">top-tier</span></div>
+    </div>
+    <div class="card">
+      <div class="hd"><span class="name">Multi-Agent Verification (BoN-MAV)</span><span class="pill">Verification</span><span class="venue">arXiv · 2025</span></div>
+      <p class="one">Scale the number of <em>verifiers</em>, not debaters: a panel of off-the-shelf models each checking a different aspect, select by approval count. Training-free; "many agents <em>checking</em>" beat "many agents arguing," with weak-to-strong generalization.</p>
+      <div class="src"><span>📍</span><span class="grp">Univ. of Toronto / Vector</span> + Yilun Du (Harvard / Google DeepMind)<span class="str s3">top-tier</span></div>
+    </div>
+  </section>
+
+  <!-- 7 — WHO LEADS -->
+  <section>
+    <div class="sec-head"><span class="num">07</span><h2>Who is leading this research</h2></div>
+    <p class="sub" style="max-width:70ch;">The field is <b>heavily China-academia-led</b>, with Google as the main Western lab and a few strong US/Australian academic groups. <b>OpenAI and Anthropic are essentially absent</b> — their incentive is "use our one big model," not "route cleverly across a pool." That absence is the white space.</p>
+    <div class="leaders">
+      <div class="lead flag">
+        <div class="who">Guibin Zhang &amp; collaborators</div>
+        <div class="where">NUS · Tongji · Shanghai AI Lab · HKUST</div>
+        <p>The single most central name. He or his group authored <b>MasRouter, MaAS, G-Designer, AgentPrune, AgenTracer</b>. If one person recurs across this reading list, it's him — worth knowing before the meeting.</p>
+      </div>
+      <div class="lead">
+        <div class="who">DeepWisdom (MetaGPT team)</div>
+        <div class="where">Industry + HKUST(GZ) · Chenglin Wu</div>
+        <p>Built <b>AFlow</b> and the open-source MetaGPT framework — the industrial-academic hub for automated agentic workflows.</p>
+      </div>
+      <div class="lead">
+        <div class="who">Shanghai AI Lab + SJTU</div>
+        <div class="where">Shuyue Hu · Siheng Chen</div>
+        <p>A coordination hub — <b>MAS-GPT</b> and the influential critique <b>"Stop Overvaluing Debate."</b> Often co-authors with the Zhang cluster.</p>
+      </div>
+      <div class="lead">
+        <div class="who">Peking University SE group</div>
+        <div class="where">Xuanzhe Liu · Yiling Lou</div>
+        <p>Software-engineering angle — <b>BAMAS</b>, the hard-budget ILP method. Brings a systems/optimization rigor to MAS.</p>
+      </div>
+      <div class="lead flag">
+        <div class="who">Google Research / DeepMind</div>
+        <div class="where">The main Western presence</div>
+        <p>Adjacent but strong: <b>sparse-communication topology</b> (EMNLP 2024), <b>Sample-Scrutinize-Scale</b> (verification), and they <em>own the A2A protocol</em> — the agent interoperability plumbing. This is the lab in your meeting.</p>
+      </div>
+      <div class="lead">
+        <div class="who">N. American + Australian academia</div>
+        <div class="where">UC Davis · Toronto · Griffith · Harvard</div>
+        <p>Scattered strong groups: <b>Muhao Chen</b> (FutureWeaver), <b>Yilun Du</b> (verification), <b>Shirui Pan</b> (ARG-Designer). Where a Weizmann-style theory group could plug in.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 — OPEN FRONTIER -->
+  <section>
+    <div class="sec-head"><span class="num">08</span><h2>What's still open</h2></div>
+    <div class="frontier">
+      <div class="mini">
+        <div class="lab">Being attacked now</div>
+        <h3>Partly-solved</h3>
+        <p><b>Credit assignment</b> — AgenTracer (above) just took a first real swing: who caused the failure? Still early. <b>Provision-then-wire</b> itself is now crowded (BAMAS, MasRouter, AgentBalance, S1-MAS) — a sign it's maturing.</p>
+      </div>
+      <div class="mini">
+        <div class="lab">Still wide open</div>
+        <h3>The real white space</h3>
+        <p>No one optimizes <b>all axes jointly</b> (models + topology + test-time compute). <b>Training</b> agents end-to-end under a budget, not just inference routing. <b>Robustness</b> to unseen models/tasks. A real <b>theory</b> of compute-per-difficulty — today it's all heuristics.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="closer">
+    <div class="eyebrow">Say this in the room</div>
+    <p>The field moved from hand-wired homogeneous teams with fixed rounds to a learned, query-conditioned controller that provisions heterogeneous models under a budget, wires them adaptively, and stops early when agreement or entropy says it's done — and in parallel got honest that debate was oversold and that <em>verification</em>, not argument, is the thing worth scaling.</p>
+  </div>
+
+</div>

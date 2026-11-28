@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:arxiv.org)",
+      "WebFetch(domain:www.marketaux.com)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:kensho.com)",
+      "WebFetch(domain:mlq.ai)",
+      "WebFetch(domain:www.fool.com)",
+      "WebFetch(domain:aws.amazon.com)",
+      "WebFetch(domain:resonanzcapital.com)",
+      "WebFetch(domain:www.tiingo.com)",
+      "WebFetch(domain:docs.kensho.com)",
+      "WebSearch",
+      "WebFetch(domain:themarketscafe.com)",
+      "WebFetch(domain:finance.yahoo.com)",
+      "WebFetch(domain:rogo.com)",
+      "WebFetch(domain:www.hedgeweek.com)",
+      "WebFetch(domain:www.twosigma.com)",
+      "WebFetch(domain:rogo.ai)",
+      "WebFetch(domain:www.cnbc.com)",
+      "WebFetch(domain:data.nasdaq.com)",
+      "WebFetch(domain:www.ai-street.co)",
+      "WebFetch(domain:www.wealthmanagement.com)",
+      "WebFetch(domain:polygon.io)",
+      "WebFetch(domain:papers.ssrn.com)",
+      "WebFetch(domain:isuruig.medium.com)",
+      "WebFetch(domain:beancount.io)",
+      "WebFetch(domain:www.linkedin.com)",
+      "WebFetch(domain:wrds-www.wharton.upenn.edu)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(git push *)"
+    ]
+  }
+}

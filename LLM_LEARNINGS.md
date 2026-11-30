@@ -209,6 +209,32 @@ an economic-link graph and trade the slow diffusion of shocks across it (the
   - Drawbacks / Limitations
   - Overall Contribution
   - Connections and Takeaways
+- **Chapter 18: Post-Training — The Design Space from SFT to PPO, DPO, Distillation, and Deliberative Alignment**
+  - The objective is not the algorithm: KL-regularized RL vs PPO
+  - From the objective to PPO: the token-level KL penalty and the clipped surrogate
+  - Reference model vs old policy — two ratios, do not confuse them
+  - From the same objective to DPO — the derivation
+  - Deliberative Alignment — teaching the policy, not just the behavior
+  - Implementing Deliberative Alignment for an enterprise agent
+  - Self-distillation when teacher = student — the sources of asymmetry
+  - PPO rollout reuse: importance ratios, clipping, and KL early-stopping
+  - Why on-policy distillation helps: avoid, recover, alternative trajectories
+  - The sampled reverse-KL policy gradient — derived from scratch
+  - Full-distribution GKD vs sampled reverse KL
+  - The four dimensions of post-training, and the master comparison table
+  - The essential equations and the deepest connection
+- **Chapter 19: Decoder-Only vs Encoder–Decoder — Architecture, Objective, and Why GPT-Style Won**
+  - Architecture and objective are separate axes
+  - The loss is cross-entropy either way
+  - Decoder-only gets dense next-token supervision
+  - Is decoder-only training sequential? No — teacher forcing and the causal mask
+  - Why the architecture is simpler — two sub-blocks, not three
+  - Which architecture is actually more compute-efficient?
+  - Why decoder-only is good for general reasoning — the unified token interface
+  - The inference advantage: a reusable KV cache
+  - What encoder–decoder models are better at
+  - What the research actually found
+  - Complete comparison, and the fundamental mathematical insight
 
 ---
 
@@ -6786,3 +6812,792 @@ prompts, or probes.
 > shift once the new facts are learned, so recall recovers with no replay at all;
 > old memories that move *apart* are truly eroded. Subtract the one shared direction
 > from each weight update and you un-hide the first without touching the second.
+
+---
+
+# Chapter 18: Post-Training — The Design Space from SFT to PPO, DPO, Distillation, and Deliberative Alignment
+
+Pretraining gives you a model that completes text. Everything that turns it into
+something useful — that follows instructions, reasons, uses tools, obeys a policy,
+and prefers helpful answers — happens in **post-training**. This chapter is a map
+of that design space. The recurring confusion it clears up is the difference
+between an **objective** (what we are trying to maximise) and an **algorithm**
+(how we update the weights to do it): PPO, DPO, GKD, and GRPO are all *algorithms*,
+and several of them optimise the *same* objective by different routes. By the end
+we will see the whole space collapse onto four independent questions and one
+quantity — the KL divergence between two policies — that reappears everywhere.
+
+This chapter is the "how we buy behaviour" companion to the RL mechanics in
+[[code-world-models]] (the probability ratio, clipping, and KL) and the
+consolidation-loop management in [[not-forgetting]] (SFT → RL → SFT, replay, and the
+distillation view). Here we derive those pieces from first principles and connect
+them.
+
+## The objective is not the algorithm: KL-regularized RL vs PPO
+
+The expression people point at when they say "the RLHF loss" is
+
+$$
+J(\theta) = \mathbb{E}_{y \sim \pi_\theta}\!\big[r_\phi(x,y)\big]
+- \beta\, D_{\mathrm{KL}}\!\big(\pi_\theta \,\|\, \pi_{\mathrm{ref}}\big).
+$$
+
+This is the **KL-regularized reinforcement-learning objective**, *not* specifically
+the PPO loss. Read it in plain English: *maximise the reward model's score, but do
+not wander far from the reference (pretrained/SFT) model.* The $\beta D_{\mathrm{KL}}$
+term is a leash — it preserves the fluent, sensible behaviour the base model already
+has, and stops the policy from collapsing onto whatever degenerate text happens to
+score high under an imperfect reward model.
+
+The key move is to separate two things that beginners fuse:
+
+- **Objective** — *what* we maximise. The equation above.
+- **Algorithm** — *how* we update the network to maximise it.
+
+**PPO is one algorithm** for this objective. **DPO is a different route** that solves
+the same objective in closed form and never trains a reward model at all. Both start
+from
+
+$$
+\max_\pi\; \mathbb{E}_\pi[r] - \beta\, D_{\mathrm{KL}}(\pi \,\|\, \pi_{\mathrm{ref}}),
+$$
+
+and then diverge:
+
+| | PPO-based RLHF | DPO |
+|---|---|---|
+| Reward model | train an explicit $r_\phi$ | implicit — folded into the policy |
+| Rollouts | generate fresh on-policy samples | none; uses a fixed preference dataset |
+| Update | clipped policy gradient + critic | a classification loss on preference pairs |
+| What it optimises | the objective, by sampling | the objective, in closed form |
+
+## From the objective to PPO: the token-level KL penalty and the clipped surrogate
+
+Start by expanding the KL term as an expectation under the current policy:
+
+$$
+D_{\mathrm{KL}}(\pi_\theta \,\|\, \pi_{\mathrm{ref}})
+= \mathbb{E}_{y \sim \pi_\theta}\!\left[\log \frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}\right].
+$$
+
+Substituting, the objective becomes a single expectation over a **modified reward**:
+
+$$
+J(\theta) = \mathbb{E}_{y \sim \pi_\theta}\!\left[\, r_\phi(x,y) - \beta \log \frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)} \,\right],
+\qquad
+\tilde r(x,y) = r_\phi(x,y) - \beta \log \frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}.
+$$
+
+Because an LLM is autoregressive, $\pi_\theta(y\mid x) = \prod_{t=1}^T \pi_\theta(y_t\mid s_t)$,
+so $\log \pi_\theta(y\mid x) = \sum_t \log \pi_\theta(y_t\mid s_t)$ and the KL penalty
+**decomposes into per-token penalties**:
+
+$$
+-\beta \log \frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}
+= -\beta \sum_t \log \frac{\pi_\theta(y_t\mid s_t)}{\pi_{\mathrm{ref}}(y_t\mid s_t)}.
+$$
+
+This is what makes it implementable: the (usually sparse, response-level) reward
+$r_\phi$ lands at the end of the sequence, while the KL penalty is sprinkled on
+**every token**. PPO combines them into per-token advantages $A_t$ and then optimises
+its actual loss — the **clipped surrogate objective**:
+
+$$
+J_{\mathrm{PPO}}(\theta) = \mathbb{E}_t\!\left[\min\!\big(\rho_t A_t,\; \operatorname{clip}(\rho_t, 1-\epsilon, 1+\epsilon)\, A_t\big)\right],
+\qquad
+\rho_t = \frac{\pi_\theta(y_t\mid s_t)}{\pi_{\mathrm{old}}(y_t\mid s_t)}.
+$$
+
+A full implementation adds a **critic (value) loss** to estimate $A_t$ and often an
+**entropy bonus** to resist premature determinism. (This is exactly the clipping and
+KL machinery derived in [[code-world-models]]; here it sits inside the larger
+objective.)
+
+## Reference model vs old policy — two ratios, do not confuse them
+
+The single most common point of confusion in PPO-RLHF is that **two different log-ratios
+appear**, with two different denominators, doing two different jobs. There are in fact
+**three** model roles:
+
+| Model | Purpose | Updated? |
+|---|---|---|
+| $\pi_{\mathrm{ref}}$ | preserve the original model's behaviour (the leash anchor) | usually **frozen** |
+| $\pi_{\mathrm{old}}$ | the policy that generated the current rollout batch | refreshed **periodically** |
+| $\pi_\theta$ | the model being optimised right now | **every** gradient step |
+
+So the two ratios are:
+
+$$
+\underbrace{\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}}_{\text{behavioural regularization (the KL leash)}}
+\qquad\text{vs}\qquad
+\underbrace{\frac{\pi_\theta(y_t\mid s_t)}{\pi_{\mathrm{old}}(y_t\mid s_t)}}_{\text{PPO importance ratio (off-policy correction)}}.
+$$
+
+The **first** controls how far we drift from the original model (quality/safety
+preservation). The **second** corrects for the fact that, after a few gradient steps,
+the model being trained is no longer exactly the one that produced the training batch.
+They have different denominators and different purposes; conflating them is a genuine
+bug, not a notational nicety.
+
+## From the same objective to DPO — the derivation
+
+DPO takes the *same* objective and walks a different mathematical path, arriving at a
+loss with **no reward model, no critic, no clipping, and no on-policy rollouts**.
+
+**Step 1 — the objective.** $\max_\pi \mathbb{E}_\pi[r] - \beta D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})$.
+
+**Step 2 — solve for the optimal policy.** The KL-regularized objective has a known
+closed-form maximiser (a Lagrange/Gibbs argument):
+
+$$
+\pi^\star(y\mid x) = \frac{1}{Z(x)}\, \pi_{\mathrm{ref}}(y\mid x)\, e^{\,r(x,y)/\beta},
+\qquad Z(x) = \sum_{y} \pi_{\mathrm{ref}}(y\mid x)\, e^{\,r(x,y)/\beta}.
+$$
+
+**Step 3 — invert to express the reward.** Take logs and rearrange:
+
+$$
+r(x,y) = \beta \log \frac{\pi^\star(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)} + \beta \log Z(x).
+$$
+
+The optimal policy **implicitly encodes a reward**. This is the crux: we never needed
+a separate reward network — the policy *is* one.
+
+**Step 4 — substitute into the preference model.** Human preferences are modelled with
+Bradley–Terry, $P(y_w \succ y_l) = \sigma\big(r(x,y_w) - r(x,y_l)\big)$. Substituting the
+implicit reward, the intractable partition function $Z(x)$ **cancels** (both completions
+share the same prompt):
+
+$$
+P(y_w \succ y_l) = \sigma\!\left[\beta \log \frac{\pi^\star(y_w\mid x)}{\pi_{\mathrm{ref}}(y_w\mid x)} - \beta \log \frac{\pi^\star(y_l\mid x)}{\pi_{\mathrm{ref}}(y_l\mid x)}\right].
+$$
+
+**Step 5 — replace $\pi^\star$ with the trainable $\pi_\theta$ and maximise likelihood:**
+
+$$
+\mathcal{L}_{\mathrm{DPO}} = -\,\mathbb{E}_{(x,y_w,y_l)\sim\mathcal{D}}\,
+\log \sigma\!\left[\beta \log \frac{\pi_\theta(y_w\mid x)}{\pi_{\mathrm{ref}}(y_w\mid x)} - \beta \log \frac{\pi_\theta(y_l\mid x)}{\pi_{\mathrm{ref}}(y_l\mid x)}\right].
+$$
+
+This is an ordinary differentiable classification loss. **PPO learns a policy using a
+reward function; DPO learns a policy whose implicit reward function explains the
+observed preferences.** Under the derivation's idealisations they target the *same*
+optimal policy — but finite data, limited capacity, and different optimisation dynamics
+can make them behave quite differently in practice.
+
+## Deliberative Alignment — teaching the policy, not just the behavior
+
+Deliberative Alignment combines two existing ingredients — **SFT on synthetically
+generated reasoning traces** and **RL with a policy-aware LLM judge** — but neither is
+the novelty. The novel part is **explicitly teaching the model the content of the policy
+and how to reason over it**, rather than hoping it infers the policy from examples of
+preferred behaviour. The policy is supplied to the teacher during data generation and
+to the judge, but the *trained* assistant learns to **recall and apply** it without the
+full specification being present at inference time. This is a form of **context
+distillation**.
+
+The three ways to teach a model a policy make the distinction concrete. Take an
+insurance-claims agent whose policy is *"claims above \$10,000 require manual approval;
+missing documentation requires a request for more information rather than automatic
+rejection."*
+
+- **Approach A — input→output SFT.** Pairs like (claim for \$15,000 → escalate). The
+  policy is *implicit* in the examples; the model learns the mapping, not the rule.
+- **Approach B — policy in the system prompt.** The rule is read at inference time; no
+  training needed, but the full spec must be supplied every call and the model may not
+  reason over it reliably.
+- **Approach C — Deliberative Alignment.** The model learns *both* the specification and
+  the **intermediate reasoning** that applies it: *"threshold is \$10,000; this claim
+  exceeds it, so manual approval is required."* It is trained to produce the reasoning,
+  not just the answer.
+
+## Implementing Deliberative Alignment for an enterprise agent
+
+A concrete seven-step pipeline, using the claims example (rules R1–R5: large claims
+escalate; missing docs → clarify; confirmed fraud → reject; suspicion alone is
+insufficient; conflicts escalate).
+
+1. **Write the authoritative specification.** Turn company policy into structured rules.
+   These are the source of truth.
+2. **Generate diverse scenarios**, importantly including cases where **multiple rules
+   interact** (a \$15,000 claim *also* missing documentation triggers R1 **and** R2), so
+   the model generalises past one-rule examples.
+3. **Generate policy-grounded reasoning** with a capable teacher. Input $= (x, P)$, the
+   scenario plus the relevant policy; sample $(c, y) \sim T(\cdot \mid x, P)$, a rationale
+   $c$ and answer $y$ (e.g. "R1 requires manual approval; R2 requires requesting docs;
+   both must hold → request documents **and** route for manual approval").
+4. **Filter with a policy-aware judge** that sees $(x, P, c, y)$ and checks the reasoning
+   and decision against the real policy. An illustrative reward (not the paper's exact
+   disclosed function) is
+   $R = w_1 R_{\text{correctness}} + w_2 R_{\text{compliance}} + w_3 R_{\text{reasoning}} + w_4 R_{\text{helpfulness}}$.
+   Reject or revise weak examples.
+5. **Strip the policy from the input and run SFT** — context distillation. Convert each
+   $(x, P, c, y)$ into $(x, [c, y])$: the policy is no longer an explicit input, but its
+   content now lives in the supervised reasoning. The loss supervises **both reasoning
+   and answer tokens**:
+   $$\mathcal{L}_{\mathrm{SFT}} = -\sum_{t=1}^{\lvert [c,y] \rvert} \log \pi_\theta(o_t \mid x, o_{<t}).$$
+   The teacher had privileged information $P$; the student must internalise it:
+   $T(c,y \mid x, P) \longrightarrow S(c,y \mid x)$.
+6. **RL on student-generated responses.** Sample $(c_S, y_S) \sim \pi_\theta(\cdot\mid x)$;
+   the judge still receives the authoritative policy, scoring $R(x, P, c_S, y_S)$, so the
+   model gets feedback on the decisions it *actually* makes. The conceptual objective is
+   again $\max_\theta \mathbb{E}_{\pi_\theta}[R] - \beta D_{\mathrm{KL}}(\pi_\theta\|\pi_{\mathrm{ref}})$,
+   implementable with PPO, GRPO, or another RL algorithm — the paper does not mandate one.
+7. **Evaluate compositional generalization.** Hold out certain *combinations* of rules in
+   training and test whether the model applies them together — measuring compliance,
+   correct rule selection, unnecessary-rejection/escalation rates, and robustness to
+   incomplete inputs.
+
+When should an enterprise reach for this instead of just prompting? A rough guide:
+
+| Situation | Preferred starting point |
+|---|---|
+| Policies change frequently | RAG / policy in the prompt |
+| Very long, stable policies | context distillation may help |
+| High-volume repetitive decisions | fine-tuning (lower inference cost) |
+| Complex interacting rules | policy-aware reasoning training |
+| Legally critical, deterministic rules | external rule engine + verification |
+| Limited data and compute | prompting + a policy-aware judge |
+
+In practice a **hybrid** is usually safest: teach the model how to *reason* about policy,
+**retrieve** the latest authoritative rules at inference, and **externally verify**
+important decisions — so you never rely solely on the model's memory of a rule that may
+have changed.
+
+## Self-distillation when teacher = student — the sources of asymmetry
+
+Classical distillation is about **compression** ($T_{70\text{B}} \to S_{7\text{B}}$). But
+distillation also improves generalization, reasoning reliability, calibration, and the
+*accessibility* of knowledge already in the model — and those benefits survive even when
+teacher and student are the **same size**. The catch is a hard constraint: if teacher and
+student share identical parameters, context, and computation, then $D_{\mathrm{KL}}(T\|S) = 0$
+and there is **no learning signal**. Self-distillation only works when some **asymmetry**
+exists. The sources:
+
+- **Different initialisation (Born-Again Networks, 2018).** Train a same-size student on
+  the teacher's *soft* distribution rather than hard labels. The soft target carries
+  inter-class structure the one-hot label destroys: for an image of a dog, a label says
+  only "dog = 1", but the teacher says dog 0.80 / wolf 0.15 / cat 0.04 / airplane 0.01 —
+  encoding visual similarity. The richer signal can act as a regulariser and the student
+  can **outperform** its teacher. Empirical, not guaranteed.
+- **More inference-time computation.** A 7B model that solves a problem with 64 attempts,
+  a long reasoning budget, a verifier, and revision — but usually fails in one shot — can
+  be the *teacher* of the same 7B model as *student* expected to succeed first try. We are
+  **amortising inference-time compute into the weights** (a concrete instance of the
+  test-time-compute trade in [[where-to-spend-computation]] and [[latent-reasoning]]).
+  A simple recipe: rejection-sample successful generations, then SFT on them — hard-label
+  self-distillation, no soft KL required.
+- **Privileged information** (closest to Deliberative Alignment). Teacher $T_\theta(y\mid x, I)$
+  sees side information $I$ — the correct answer, a verified solution, a critique, a policy
+  doc, a code-execution result — that the student $S_\theta(y\mid x)$ does not. The teacher
+  is stronger not from more parameters but **more context**. On-policy distillation samples
+  $y \sim S_\theta(\cdot\mid x)$ and minimises, on the student's own trajectories,
+  $$\mathcal{L} = \frac{1}{\lvert y \rvert}\sum_t D\!\big(T(\cdot\mid x, I, y_{<t}),\; S_\theta(\cdot\mid x, y_{<t})\big).$$
+
+Other asymmetry sources worth naming: an **EMA teacher** (stable temporal targets — this
+is what DINOv2 uses, teacher–student with identical architecture, different inputs, EMA
+updates), **verified successful outputs**, and **ensembles**.
+
+**An important honest limitation.** Self-distillation does *not* automatically improve
+reasoning. A privileged-context teacher that already *has* the solution has less reason to
+explore, backtrack, and verify — and distilling that behaviour can **suppress** the very
+exploratory reasoning that finds solutions. A July-2026 study (*Rethinking On-Policy
+Self-Distillation for Thinking Models*) reported long-horizon reasoning **declines of up to
+17%** from privileged-context self-distillation. The open question: how do you transfer
+successful reasoning without eliminating the exploration needed to discover it?
+
+## PPO rollout reuse: importance ratios, clipping, and KL early-stopping
+
+LLM rollouts are expensive (autoregressive generation is sequential), so we want to extract
+many gradient steps from each generated batch:
+
+$$
+\text{Generate} \to \text{many updates} \to \text{generate again},
+$$
+
+instead of regenerating after every single update. The problem: after each update the model
+drifts from the policy that produced the batch. PPO handles this with **two distinct
+mechanisms**.
+
+**Importance-ratio correction.** If the rollout policy generated a token with probability
+$\pi_{\mathrm{old}}(a\mid s) = 0.2$ and the current model now assigns $\pi_\theta(a\mid s) = 0.3$,
+the ratio is $\rho = 0.3/0.2 = 1.5$. Importance sampling reweights by $\rho$ to correct the
+expectation — but if the policies drift far apart, $\rho$ explodes and gradient estimates
+become unstable.
+
+**Clipping** bounds the *objective's* sensitivity to $\rho$ within $[1-\epsilon, 1+\epsilon]$
+(e.g. $[0.8, 1.2]$ at $\epsilon = 0.2$): for a positive-advantage token it removes any extra
+objective gain from pushing $\rho$ above 1.2; for negative advantage, from pushing below 0.8.
+Crucially, clipping is **not** a hard constraint on the probabilities themselves — the policy
+can still move outside the range. That is precisely why a **separate KL stopping criterion** is
+useful:
+
+$$
+\overline{D}_{\mathrm{KL}} = \mathbb{E}_{s \sim d_{\mathrm{old}}}\!\big[D_{\mathrm{KL}}(\pi_{\mathrm{old}}(\cdot\mid s)\,\|\,\pi_\theta(\cdot\mid s))\big].
+$$
+
+If $\overline{D}_{\mathrm{KL}} > \delta$, stop optimising this batch and refresh the rollouts.
+OpenAI's Spinning Up PPO does exactly this approximate KL early-stopping (illustrative default
+target $\approx 0.01$ — not a universal LLM threshold). The loop is: copy $\pi_{\mathrm{old}} \leftarrow \pi_\theta$,
+generate a batch, take multiple clipped-objective steps while monitoring $\overline{D}_{\mathrm{KL}}$,
+and stop at either a max epoch count **or** the KL threshold.
+
+The same trick transfers to **on-policy distillation**: generate with $S_{\mathrm{old}}$, compute
+teacher targets once, take several student updates, and regenerate when $D_{\mathrm{KL}}(S_{\mathrm{old}}\|S_\theta)$
+grows too large — trading teacher-target reuse against the freshness of student-generated states.
+(Full-distribution GKD doesn't *inherently* need importance ratios; they matter only when you
+specifically correct current-policy expectations using samples from an older policy.)
+
+## Why on-policy distillation helps: avoid, recover, alternative trajectories
+
+The usual story is "on-policy lets the model learn to recover from its own mistakes." True — but
+there are actually **three** benefits, using $17 \times 12$ as a running example:
+
+- **A. Avoid mistakes.** The student is mid-generation at $17 \times 12 = 17 \times (10 + 3)$; before
+  it emits the wrong token, the teacher's distribution can strongly favour the correct one. Mistake
+  *prevention*.
+- **B. Recover from mistakes.** *After* a wrong token, the teacher evaluates the erroneous prefix
+  and models how to notice and correct the decomposition error — provided the teacher itself knows
+  how to recover from that prefix. Mistake *recovery*.
+- **C. Learn along valid alternative trajectories.** If the teacher normally writes
+  $17 \times 12 = 170 + 34$ but the student starts $17 \times 12 = 12 \times (20 - 3)$, there is
+  nothing wrong with the student's path — and it can receive teacher supervision **along its own
+  route**.
+
+The deeper point: on-policy distillation trains the student on **the distribution of situations it
+actually encounters**, not only the ones an expert visits. This is the same reason on-policy methods
+matter in robotics and imitation learning — a robot trained only on an expert who never falls never
+learns to recover its balance. Off-policy (fixed-trajectory) distillation misses B and C entirely.
+
+## The sampled reverse-KL policy gradient — derived from scratch
+
+This connects distillation and RL at the gradient level. We want the student to match the teacher,
+using **reverse KL** $L(\theta) = D_{\mathrm{KL}}(S_\theta \| T)$ (mode-seeking: it emphasises making
+*student-supported* predictions teacher-compatible). Maximise $J = -L$:
+
+$$
+J(\theta) = \sum_v S_\theta(v) \log \frac{T(v)}{S_\theta(v)} = \mathbb{E}_{v \sim S_\theta}\big[\underbrace{\log T(v) - \log S_\theta(v)}_{r_\theta(v)}\big].
+$$
+
+**This is structurally an RL expected-reward objective** — the only difference is that the "reward"
+$r_\theta(v)$ measures *agreement with a teacher*. Differentiate the sum $J = \sum_v S_\theta(v) r_\theta(v)$
+with the product rule and the log-derivative identity $\nabla_\theta S_\theta(v) = S_\theta(v) \nabla_\theta \log S_\theta(v)$:
+
+$$
+\nabla_\theta J = \sum_v S_\theta(v)\, r_\theta(v)\, \nabla_\theta \log S_\theta(v)
+\;+\; \sum_v S_\theta(v)\, \nabla_\theta r_\theta(v).
+$$
+
+The **second term vanishes**. Because the teacher is fixed, $\nabla_\theta r_\theta(v) = -\nabla_\theta \log S_\theta(v)$,
+so that term is $-\sum_v S_\theta(v)\nabla_\theta \log S_\theta(v) = -\sum_v \nabla_\theta S_\theta(v) = -\nabla_\theta \sum_v S_\theta(v) = -\nabla_\theta 1 = 0$.
+This is **why the reward can be detached**. What remains is a policy gradient:
+
+$$
+\nabla_\theta J = \mathbb{E}_{v \sim S_\theta}\big[r_\theta(v)\, \nabla_\theta \log S_\theta(v)\big].
+$$
+
+Rather than sum over a 128k-token vocabulary, **sample** $y_t \sim S_\theta(\cdot \mid s_t)$ and estimate:
+
+$$
+\widehat{\nabla_\theta J} = r_t^{\mathrm{detach}}\, \nabla_\theta \log S_\theta(y_t\mid s_t),
+\qquad r_t = \log T(y_t\mid s_t) - \log S_\theta(y_t\mid s_t).
+$$
+
+To do gradient *descent*, implement the surrogate loss $L_{\mathrm{surrogate}} = -\,r_t^{\mathrm{detach}} \log S_\theta(y_t\mid s_t)$:
+
+```python
+student_logp = student_log_probs.gather(-1, sampled_tokens.unsqueeze(-1)).squeeze(-1)
+teacher_logp = teacher_log_probs.gather(-1, sampled_tokens.unsqueeze(-1)).squeeze(-1)
+reward = (teacher_logp - student_logp).detach()   # fixed coefficient, no grad
+loss   = -(reward * student_logp).mean()
+loss.backward()
+```
+
+The `.detach()` is essential: the reward should act as a **coefficient** scaling how hard to push the
+sampled token's probability up or down — differentiating through it again would introduce extra terms
+that are not part of the intended surrogate gradient. (A simplified fixed-prefix version; production
+code also handles masks, padding, numerical precision, and stale rollouts.)
+
+**The punchline — GRPO and sampled distillation are the same gradient with different coefficients:**
+
+$$
+\text{GRPO: } \nabla_\theta J \approx A_t\, \nabla_\theta \log \pi_\theta(y_t\mid s_t),
+\qquad
+\text{sampled RKL distillation: } \nabla_\theta J \approx r_t\, \nabla_\theta \log S_\theta(y_t\mid s_t).
+$$
+
+| | GRPO | Sampled distillation |
+|---|---|---|
+| Coefficient | group-relative advantage $A_t$ | teacher−student log-prob gap $r_t$ |
+| Feedback source | outcome reward | teacher probabilities |
+| Teacher needed | no | yes |
+| Granularity | often response-level | token-level |
+| Works without a correct final answer | depends on reward | yes |
+
+(A true *sequence-level* reverse-KL objective also credits future-token rewards to earlier actions;
+the equation above optimises the *local* distribution at a fixed prefix, so the two are not identical.)
+
+## Full-distribution GKD vs sampled reverse KL
+
+Two ways to do the same distribution matching:
+
+$$
+\text{GKD (full): } L = \sum_t \sum_{v \in V} S_t(v) \log \frac{S_t(v)}{T_t(v)},
+\qquad
+\text{sampled RKL: } L_{\mathrm{surr}} = -\sum_t r_t^{\mathrm{detach}} \log S_t(y_t).
+$$
+
+Full-distribution GKD backpropagates through **every** vocabulary entry at every position: richer
+supervision per prefix and **lower gradient variance**, at the cost of more memory and needing the
+teacher's full distribution. Sampled reverse KL touches **one** sampled entry per position: **higher
+variance**, but far less teacher information to store or transfer — attractive when full teacher
+distributions are expensive or unavailable. With enough samples the sampled estimator has the same
+reverse-KL gradient *in expectation*.
+
+## The four dimensions of post-training, and the master comparison table
+
+Almost every method above is one choice along four **largely independent** axes:
+
+1. **Where do the prompts come from?** Human data, synthetic data, unlabeled questions, real user
+   traffic, or an environment.
+2. **Who generates the trajectories?** A human, an expert teacher, the current student, or an older
+   student checkpoint.
+3. **Who provides the supervision?** Demonstrated tokens, teacher distributions, human preferences, an
+   LLM judge, or a deterministic verifier.
+4. **How do we optimise?** Cross-entropy, KL divergence, preference classification, or policy gradients.
+
+Because the axes compose freely, the design space is enormous:
+
+| Method | Data source | Supervision | Optimization |
+|---|---|---|---|
+| Pretraining | fixed text | next token | CE |
+| SFT | expert demonstrations | next token | CE |
+| Rejection-sampling FT | filtered model generations | successful next tokens | CE |
+| Off-policy KD | fixed trajectories | teacher distributions | KL |
+| On-policy GKD | student trajectories | teacher distributions | KL / JSD |
+| Sampled on-policy KD | student trajectories | teacher log-probs | policy gradient |
+| DPO | preference pairs | winner vs loser | preference CE |
+| PPO | student rollouts | reward + critic | clipped policy gradient |
+| GRPO | groups of rollouts | relative rewards | group-relative PG |
+| Self-distillation | same-model outputs/targets | enhanced teacher behaviour | CE / KL |
+| Deliberative Alignment | policy-grounded traces + rollouts | explicit policy + judge | SFT + RL |
+
+## The essential equations and the deepest connection
+
+The equations to keep, each in one line of intent:
+
+- **SFT** — learn demonstrated behaviour: $\;\mathcal{L}_{\mathrm{SFT}} = -\sum_t \log S(y_t\mid s_t)$.
+- **Forward KL** (mode-covering, strong supervision for teacher-supported alternatives):
+  $\;D_{\mathrm{FKL}} = \sum_v T(v)\log\frac{T(v)}{S(v)}$.
+- **Reverse KL** (mode-seeking under representational limits): $\;D_{\mathrm{RKL}} = \sum_v S(v)\log\frac{S(v)}{T(v)}$.
+- **GKD** (control the *prefix* distribution): $\;L_{\mathrm{GKD}} = (1-\lambda)L_{\mathrm{off}} + \lambda L_{\mathrm{on}}$.
+- **Sampled reverse-KL gradient**: $\;\nabla_\theta J \approx \big(\log T(y_t) - \log S(y_t)\big)_{\mathrm{detach}} \nabla_\theta \log S(y_t)$.
+- **KL-regularized RL**: $\;J = \mathbb{E}_\pi[R] - \beta D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})$.
+- **PPO**: $\;J_{\mathrm{PPO}} = \mathbb{E}[\min(\rho A, \operatorname{clip}(\rho)A)]$.
+- **DPO**: $\;\mathcal{L}_{\mathrm{DPO}} = -\log\sigma\big(\beta\log\frac{\pi_\theta(y_w)}{\pi_{\mathrm{ref}}(y_w)} - \beta\log\frac{\pi_\theta(y_l)}{\pi_{\mathrm{ref}}(y_l)}\big)$.
+
+The organising idea: separate **imitation**, **exploration**, **optimisation**, and
+**internalisation**. SFT and KD *imitate* existing behaviour. On-policy distillation teaches on the
+student's *own* mistakes and alternatives. RL/PPO/GRPO *discover* behaviour beyond demonstrations.
+Context- and self-distillation *internalise* knowledge available only at training time. Deliberative
+Alignment teaches *principles*. DPO/RLHF learn *preferences*. KL regularization *preserves* capability
+while learning — the mechanistic flip side of the forgetting managed in [[not-forgetting]] and
+[[when-forgetting-is-not-catastrophic]].
+
+And notice how one quantity — the **KL divergence between two policies** — reappears at every turn:
+minimised to distill ($\min D_{\mathrm{KL}}(S\|T)$), leashed in RLHF ($-\beta D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})$),
+inverted to derive DPO's implicit reward ($r = \beta\log\frac{\pi^\star}{\pi_{\mathrm{ref}}} + C$), and
+sampled as the distillation reward ($r_t = \log T - \log S$). These are not disconnected tricks; they
+are facets of one framework built from probability distributions, expected reward, entropy, and
+constrained optimisation.
+
+> **The one line to carry out of the chapter.**
+> $$\boxed{\;\text{objective} \neq \text{algorithm: PPO and DPO maximise the same } \mathbb{E}[r] - \beta D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}}),\ \text{by sampling vs in closed form}\;}$$
+> Post-training is four independent choices — prompt source, trajectory source, supervision source,
+> and optimiser — and the KL between two policies is the thread running through all of them: distill by
+> minimising it, align by leashing it, and derive DPO by inverting it.
+
+---
+
+# Chapter 19: Decoder-Only vs Encoder–Decoder — Architecture, Objective, and Why GPT-Style Won
+
+Every model in this notebook is a decoder-only Transformer, and it is easy to assume
+that is simply *the* way to build a language model. It is not — it is a choice, and
+for years the dominant alternative was the **encoder–decoder** (T5, the original
+Transformer). This chapter explains what the two architectures actually differ on,
+why people conflate "architecture" with "pretraining objective" (they are separate
+axes), why decoder-only models came to dominate general-purpose LLMs, and where
+encoder–decoders still win. It builds directly on the attention and KV-cache
+mechanics in [[engineering-long-contexts]].
+
+## Architecture and objective are separate axes
+
+The single most important disentangling: **architecture** (decoder-only vs
+encoder–decoder) and **pretraining objective** (causal next-token vs span
+corruption/denoising) are *independent* choices that are usually bundled together in
+people's heads because the famous models bundled them.
+
+- GPT = decoder-only **+** causal language modeling.
+- T5 = encoder–decoder **+** span corruption.
+
+But you can mix them. A decoder-only model can be trained with a denoising objective;
+an encoder–decoder can be trained by splitting raw text into a prefix (to the encoder)
+and a suffix (to the decoder). **Span corruption is a design choice, not an
+architectural requirement.** Keeping these axes separate is what makes the research
+results at the end of the chapter interpretable.
+
+## The loss is cross-entropy either way
+
+Both families are trained with **cross-entropy** over next tokens. T5's span-corruption
+loss, where the decoder reconstructs the masked spans $y_{1:M}$ given the corrupted
+source $x$, is
+
+$$
+\mathcal{L}_{\mathrm{T5}} = -\sum_{t=1}^{M} \log P_\theta(y_t \mid x, y_{<t}),
+$$
+
+and GPT's causal loss is the same form over essentially the whole sequence. So the
+difference is **not** the loss function. It is what gets conditioned on what, and how
+many targets each token-budget buys you. The denoising recipe also drags in a cluster
+of extra design decisions that causal LM simply does not have:
+
+- Which spans to mask, and what fraction of the document (T5 uses ~15%).
+- How long the masked spans should be.
+- Whether to predict only the missing spans or reconstruct the whole document.
+- How to split parameters between encoder and decoder.
+
+None of these necessarily *hurt* learning quality — but they make the pretraining
+recipe more complicated and introduce hyperparameters that must be tuned.
+
+## Decoder-only gets dense next-token supervision
+
+A causal LM predicts **almost every token** in the sequence; T5-style span corruption
+predicts only the **corrupted spans**. For a 1,000-token sequence:
+
+| | GPT (causal LM) | T5 (span corruption) |
+|---|---|---|
+| Tokens in sequence | 1,000 | 1,000 |
+| Corruption rate | none | ~15% |
+| Tokens directly predicted | ~1,000 | ~150 |
+| Extra sentinel targets | no | yes |
+
+This looks like a $\sim$6.7× supervision advantage for GPT — but that framing
+**overstates it**. In an encoder–decoder, the unmasked tokens still contribute to
+learning: the encoder receives gradients flowing back from the decoder's loss, and
+predicting missing content from **bidirectional** context teaches a genuinely
+different representation than left-to-right prediction. So the honest statement is
+narrower: **causal language modeling provides a particularly simple and dense
+supervision signal**, turning essentially all text into direct prediction targets —
+not that it is automatically $6.7\times$ more data-efficient.
+
+## Is decoder-only training sequential? No — teacher forcing and the causal mask
+
+A natural misconception: since GPT *generates* one token at a time, surely it must
+*train* one token at a time. **No.** During training all next-token predictions are
+computed **in parallel**. For a sequence $[x_1, x_2, x_3, x_4, x_5]$, the model
+evaluates $P(x_2\mid x_1)$, $P(x_3\mid x_1,x_2)$, $P(x_4\mid x_1,x_2,x_3)$, and
+$P(x_5\mid x_1,\dots,x_4)$ **simultaneously**.
+
+What stops the model from cheating by looking at future tokens is the **causal
+attention mask**:
+
+$$
+\operatorname{Attention}(Q,K,V) = \operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}} + M\right)V,
+\qquad
+M_{ij} = \begin{cases} 0 & j \le i \\ -\infty & j > i \end{cases}.
+$$
+
+The $-\infty$ entries drive the softmax weight on future positions to **zero**, so
+every position attends only to itself and the past, yet all positions are computed in
+one batched matrix multiply. This **teacher forcing** parallelism applies to *both*
+decoder-only and encoder–decoder training. It is only **autoregressive inference** —
+not training — where generation becomes genuinely sequential.
+
+## Why the architecture is simpler — two sub-blocks, not three
+
+A modern decoder-only block has **two** computational sub-blocks (residual + norm
+around each):
+
+$$
+h' = h + \operatorname{SelfAttention}(\operatorname{Norm}(h)),
+\qquad
+h'' = h' + \operatorname{MLP}(\operatorname{Norm}(h')).
+$$
+
+An encoder–decoder's **decoder** block has **three**, because it must also attend back
+to the encoder:
+
+$$
+z' = z + \operatorname{MaskedSelfAttention}(z),
+\quad
+z'' = z' + \operatorname{CrossAttention}(z', H_{\mathrm{enc}}),
+\quad
+z''' = z'' + \operatorname{MLP}(z''),
+$$
+
+plus a whole separate encoder network. The decoder-only model needs **no
+cross-attention** because the input and output tokens live in the **same sequence** —
+the output simply attends to all preceding input tokens via ordinary self-attention.
+That uniformity is the practical win: one kind of block makes distributed training,
+pipeline and tensor parallelism, attention kernels, KV caching, and inference serving
+all simpler to engineer. It reduces architectural complexity — though, as the next
+section shows, **not necessarily total FLOPs**.
+
+## Which architecture is actually more compute-efficient?
+
+Here intuition misleads: at matched parameter counts, an encoder–decoder can be **more**
+compute-efficient in some settings. Compare a 32-layer decoder-only model against a
+16-encoder / 16-decoder model. In the decoder-only model, **every** input and output
+token passes through all 32 layers. In the encoder–decoder, input tokens pass through
+16 encoder layers and output tokens through 16 decoder layers. Ignoring attention and
+writing $N$ = input length, $M$ = output length, $L$ = depth, $d$ = width:
+
+$$
+C_{\mathrm{decoder}} \propto L(N+M)d^2,
+\qquad
+C_{\mathrm{enc\text{-}dec}} \propto L_E N d^2 + L_D M d^2 + C_{\mathrm{cross}}.
+$$
+
+With $L_E = L_D = L/2$, the encoder–decoder's feed-forward cost is $\approx \tfrac{L}{2}(N+M)d^2 + C_{\mathrm{cross}}$
+— potentially **less** compute per token at similar parameter count (cross-attention adds
+some back, so the two are not exactly parameter-matched). Attention complexity splits into
+three pieces for the encoder–decoder:
+
+| Attention operation | Complexity / layer |
+|---|---|
+| Encoder self-attention | $O(N^2 d)$ |
+| Decoder self-attention | $O(M^2 d)$ |
+| Decoder cross-attention | $O(N M d)$ |
+
+versus the decoder-only model's single causal attention over $N+M$ positions
+($\tfrac{(N+M)(N+M+1)}{2}$ allowed pairs). The exact winner depends on layer allocation,
+sequence lengths, and implementation — so **"decoder-only is always faster" is simply
+false.**
+
+## Why decoder-only is good for general reasoning — the unified token interface
+
+The real advantage is **representational uniformity**: every task becomes one sequence,
+trained with one objective $P(z_t \mid z_{<t})$. There is no architectural distinction
+between an instruction, an intermediate reasoning step, a tool result, and a final answer.
+
+| Task | Decoder-only sequence |
+|---|---|
+| Translation | English → French |
+| Summarization | Document → Summary |
+| Mathematics | Question → Reasoning → Answer |
+| Coding | Specification → Code |
+| Dialogue | History → Response |
+| Tool use | Question → Tool call → Observation → Answer |
+
+An autonomous agent is just one long token stream — *User question → model reasoning →
+tool call `get_revenue(companies)` → observation `[100, 200, 300]` → model reasoning →
+final answer* — where training can **mask the loss on externally supplied observations**
+(you don't want to train the model to predict tool outputs it didn't generate). An
+encoder–decoder *can* implement this, but the decoder-only formulation makes incremental
+conversation and tool interaction especially natural. This flexibility is what the agent
+harness in [[the-agent-harness]] is built on.
+
+## The inference advantage: a reusable KV cache
+
+In a multi-turn conversation $[\text{User}_1, \text{Assistant}_1, \text{User}_2, \dots]$,
+causal attention gives decoder-only models a decisive serving advantage. Because attention
+is causal,
+
+$$
+h_i = f(x_1, \dots, x_i),
+$$
+
+so appending a new token $x_{i+1}$ **does not change** any earlier representation $h_i$ —
+its keys and values stay valid and can remain **cached**. A **bidirectional encoder** has
+$h_i = f(x_1, \dots, x_N)$: adding a source token lets earlier tokens attend to it, so
+earlier representations **can change**, making exact incremental reuse harder. For a *fixed*
+source document an encoder–decoder can still encode once and cache the cross-attention
+keys/values (and its decoder does ordinary autoregressive KV caching) — but when **the input
+itself keeps growing**, as in conversations and agents, the decoder-only KV cache is the
+natural fit. (See [[engineering-long-contexts]] for the KV-cache and GQA mechanics this
+rests on.)
+
+## What encoder–decoder models are better at
+
+The encoder–decoder is not obsolete; it wins where its structure matches the problem.
+
+- **Bidirectional input representations.** In *"the man went to the bank to deposit money,"*
+  a causal model's representation at `bank` cannot yet attend to `deposit money`; a
+  bidirectional encoder can, disambiguating river-bank vs money-bank at that position.
+  (A decoder-only model still *understands* the whole sentence once it has read all of it —
+  the limitation is the contextual representation at *earlier* positions, not overall
+  comprehension.) Valuable for extraction, NER, translation, and representation learning.
+- **Modality specialization.** The encoder can specialize in perception/understanding and
+  the decoder in generation — ideal when input and output modalities differ. **Whisper**
+  encodes audio and decodes text; processing an acoustic signal and producing language are
+  substantially different jobs, so splitting them helps.
+- **Long input, short output.** Summarizing a 20,000-token document to 100 tokens, an
+  encoder–decoder can spend its budget *encoding the source* and use a lightweight decoder
+  for the short output — potentially cheaper than running a large unified decoder stack over
+  every input and output token (though the encoder's bidirectional attention has its own cost).
+
+## What the research actually found
+
+There is **no universal winner**, and the results only make sense once you hold the
+architecture/objective axes separate:
+
+- **T5 (Raffel et al., 2020).** In controlled comparisons, encoder–decoder architectures
+  with **denoising** objectives performed strongly across supervised NLP tasks.
+- **Wang et al., 2022** (*architecture × objective for zero-shot generalization*). **Causal
+  decoder-only** LM was best for **zero-shot generalization right after pretraining**, while
+  non-causal masked architectures excelled **after multitask prompted fine-tuning** — i.e.
+  the best choice depends on the downstream regime.
+- **UL2 (Tay et al., 2022).** **Mixing** pretraining objectives improves both understanding
+  and generation, in encoder–decoder *and* decoder-only architectures.
+
+The through-line: **objective and architecture should be evaluated as separate variables.**
+
+## Complete comparison, and the fundamental mathematical insight
+
+| Property | Decoder-only | Encoder–decoder |
+|---|---|---|
+| Raw-text pretraining | very straightforward | must define source & target |
+| Training loss | cross-entropy | cross-entropy |
+| Parallel training | yes | yes |
+| Bidirectional input reps | no (causal mask) | yes |
+| Architectural simplicity | higher | lower |
+| Cross-attention required | no | yes |
+| Dense next-token supervision | natural | objective-dependent |
+| Growing-conversation KV reuse | natural | more complicated |
+| Open-ended generation | excellent | good |
+| Translation | excellent at scale | natural fit |
+| Modality specialization | possible | natural fit |
+| Compute per parameter | task-dependent | potentially more efficient |
+| General-purpose agent training | particularly convenient | possible |
+
+Underneath it all is one clean distinction. An encoder–decoder explicitly models the
+**conditional** $P(y\mid x)$. A decoder-only model learns the **joint** sequence
+distribution, which factorises as
+
+$$
+P(x, y) = \underbrace{\prod_{i=1}^{N} P(x_i \mid x_{<i})}_{\text{learn the input distribution}}
+\cdot
+\underbrace{\prod_{j=1}^{M} P(y_j \mid x, y_{<j})}_{\text{learn the output distribution}}.
+$$
+
+Decoder-only pretraining learns **both factors with one network and one loss**. Then at
+SFT we simply **mask the input tokens** from the loss and optimise only the output factor,
+
+$$
+\mathcal{L}_{\mathrm{SFT}} = -\sum_{j=1}^{M} \log P_\theta(y_j \mid x, y_{<j}),
+$$
+
+at which point the decoder-only model is solving the *same* conditional problem $P(y\mid x)$
+as an encoder–decoder — just with a different, more uniform architecture. That is the real
+elegance of GPT-style models: **one architecture, one token interface, one pretraining
+objective** spanning an enormous variety of tasks. Decoder-only models did not win because
+encoder–decoders cannot learn or scale — they won because **causal language modeling turns
+virtually all available text into training data** and gives a single unified foundation to
+build general-purpose systems on.
+
+> **The one line to carry out of the chapter.**
+> $$\boxed{\;\text{enc\text{-}dec models } P(y\mid x);\ \text{decoder-only models } P(x,y)=P(x)\,P(y\mid x)\ \text{— then masks the input at SFT}\;}$$
+> Architecture and objective are separate axes. Decoder-only won not on quality or FLOPs —
+> encoder–decoders can match or beat it on both — but on **uniformity**: one causal objective
+> turns all text into dense supervision, one block type simplifies the whole systems stack, and
+> a causal KV cache makes growing conversations and agents cheap to serve.

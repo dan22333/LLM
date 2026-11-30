@@ -1,0 +1,751 @@
+<title>Active Reading — Ten Papers, Read Closely</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --paper:#f3f4f6; --card:#ffffff; --ink:#191d23; --ink-soft:#49525e;
+  --rule:#d8dce2; --rule-soft:#e7eaef;
+  --accent:#2d5080; --accent-soft:#5c7aa6; --accent-wash:#e9eef6;
+  --good:#2f7d5b; --good-wash:#e6f1eb;
+  --bad:#b4472e; --bad-wash:#f6e9e4;
+  --note:#8a6d1f; --note-wash:#f6efdb;
+  --mono:#2b3440; --mono-bg:#eceef2;
+  --shadow:0 1px 2px rgba(20,30,50,.04),0 8px 24px rgba(20,30,50,.06);
+  --serif:"Iowan Old Style","Palatino Linotype","Book Antiqua","Charter",Georgia,"Times New Roman",serif;
+  --body:"Charter","Iowan Old Style",Georgia,"Times New Roman",serif;
+  --sans:ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --code:"SF Mono","JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#13171d; --card:#1a1f27; --ink:#e4e8ee; --ink-soft:#9aa6b5;
+    --rule:#2b323c; --rule-soft:#232933;
+    --accent:#7ba6dc; --accent-soft:#5f82b0; --accent-wash:#1b2634;
+    --good:#5fc08d; --good-wash:#16271f;
+    --bad:#e2906f; --bad-wash:#2b1f1b;
+    --note:#d8b964; --note-wash:#262113;
+    --mono:#c7d0db; --mono-bg:#222833;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="light"]{
+  --paper:#f3f4f6; --card:#ffffff; --ink:#191d23; --ink-soft:#49525e;
+  --rule:#d8dce2; --rule-soft:#e7eaef; --accent:#2d5080; --accent-soft:#5c7aa6; --accent-wash:#e9eef6;
+  --good:#2f7d5b; --good-wash:#e6f1eb; --bad:#b4472e; --bad-wash:#f6e9e4;
+  --note:#8a6d1f; --note-wash:#f6efdb; --mono:#2b3440; --mono-bg:#eceef2;
+  --shadow:0 1px 2px rgba(20,30,50,.04),0 8px 24px rgba(20,30,50,.06);
+}
+:root[data-theme="dark"]{
+  --paper:#13171d; --card:#1a1f27; --ink:#e4e8ee; --ink-soft:#9aa6b5;
+  --rule:#2b323c; --rule-soft:#232933; --accent:#7ba6dc; --accent-soft:#5f82b0; --accent-wash:#1b2634;
+  --good:#5fc08d; --good-wash:#16271f; --bad:#e2906f; --bad-wash:#2b1f1b;
+  --note:#d8b964; --note-wash:#262113; --mono:#c7d0db; --mono-bg:#222833;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);
+  font-size:17px;line-height:1.62;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+.layout{display:grid;grid-template-columns:288px minmax(0,1fr);gap:0;max-width:1240px;margin:0 auto}
+
+/* ---------- sidebar ---------- */
+aside{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;
+  padding:30px 22px 40px;border-right:1px solid var(--rule)}
+.brand{font-family:var(--sans);font-size:11px;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--accent-soft);font-weight:700;margin-bottom:4px}
+.brand-title{font-family:var(--serif);font-size:20px;line-height:1.2;font-weight:600;margin:0 0 18px;text-wrap:balance}
+.toc-week{font-family:var(--sans);font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink-soft);font-weight:700;margin:16px 0 6px;opacity:.75}
+.toc a{display:block;font-family:var(--sans);font-size:13.5px;line-height:1.35;color:var(--ink-soft);
+  text-decoration:none;padding:5px 10px;border-radius:6px;border-left:2px solid transparent;transition:.15s}
+.toc a:hover{color:var(--ink);background:var(--accent-wash)}
+.toc a.active{color:var(--accent);background:var(--accent-wash);border-left-color:var(--accent);font-weight:600}
+.toc a .n{font-family:var(--code);font-size:11px;color:var(--accent-soft);margin-right:7px}
+.controls{display:flex;gap:7px;margin-top:22px;flex-wrap:wrap}
+.btn{font-family:var(--sans);font-size:12px;font-weight:600;color:var(--ink-soft);background:var(--card);
+  border:1px solid var(--rule);border-radius:7px;padding:7px 11px;cursor:pointer;transition:.15s}
+.btn:hover{color:var(--accent);border-color:var(--accent-soft)}
+.btn:focus-visible,.toc a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- main ---------- */
+main{padding:46px 52px 120px;min-width:0}
+.hero-eyebrow{font-family:var(--sans);font-size:12px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--accent);font-weight:700;margin-bottom:12px}
+h1{font-family:var(--serif);font-weight:600;font-size:clamp(30px,4.4vw,46px);line-height:1.08;
+  margin:0 0 16px;letter-spacing:-.01em;text-wrap:balance}
+.lede{font-size:19px;line-height:1.6;color:var(--ink-soft);max-width:66ch;margin:0 0 6px}
+.lede b{color:var(--ink);font-weight:600}
+
+/* verdict banner */
+.verdict{margin:34px 0 10px;background:var(--card);border:1px solid var(--rule);border-radius:14px;
+  padding:26px 28px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.verdict::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--accent)}
+.verdict h2{font-family:var(--serif);font-size:21px;margin:0 0 8px;font-weight:600}
+.verdict p{margin:0 0 12px;max-width:72ch;font-size:16px}
+.verdict p:last-child{margin-bottom:0}
+.pill{display:inline-flex;align-items:center;gap:6px;font-family:var(--sans);font-size:12px;font-weight:700;
+  padding:3px 10px;border-radius:999px;letter-spacing:.02em;vertical-align:middle}
+.pill.ok{background:var(--good-wash);color:var(--good)}
+.pill.deep{background:var(--accent-wash);color:var(--accent)}
+.pill.caveat{background:var(--note-wash);color:var(--note)}
+
+.sectlabel{font-family:var(--sans);font-size:12px;letter-spacing:.15em;text-transform:uppercase;
+  color:var(--accent-soft);font-weight:700;margin:52px 0 2px;display:flex;align-items:center;gap:12px}
+.sectlabel::after{content:"";flex:1;height:1px;background:var(--rule)}
+
+/* ---------- paper card ---------- */
+.paper{background:var(--card);border:1px solid var(--rule);border-radius:14px;margin:20px 0;
+  box-shadow:var(--shadow);overflow:hidden}
+details>summary{list-style:none;cursor:pointer;padding:22px 26px;display:block;position:relative}
+details>summary::-webkit-details-marker{display:none}
+.phead{display:flex;gap:16px;align-items:flex-start}
+.pnum{font-family:var(--code);font-size:12px;font-weight:600;color:var(--accent);background:var(--accent-wash);
+  border-radius:7px;padding:5px 9px;white-space:nowrap;margin-top:3px}
+.pmeta{min-width:0;flex:1}
+.ptitle{font-family:var(--serif);font-size:21px;font-weight:600;line-height:1.22;margin:0 0 4px;text-wrap:balance}
+.pauth{font-family:var(--sans);font-size:12.5px;color:var(--ink-soft);margin:0 0 9px}
+.pauth code{font-family:var(--code);font-size:11.5px;background:var(--mono-bg);color:var(--mono);padding:1px 6px;border-radius:5px}
+.pthesis{font-size:15.5px;color:var(--ink);margin:0;max-width:74ch}
+.ptags{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.tag{font-family:var(--sans);font-size:11px;font-weight:700;letter-spacing:.03em;padding:3px 9px;border-radius:999px;
+  background:var(--rule-soft);color:var(--ink-soft)}
+.chev{position:absolute;right:26px;top:26px;color:var(--accent-soft);transition:transform .2s;font-size:13px;font-family:var(--sans)}
+details[open] .chev{transform:rotate(90deg)}
+details[open]>summary{border-bottom:1px solid var(--rule-soft)}
+
+.pbody{padding:6px 26px 26px}
+.facet{padding:18px 0;border-bottom:1px solid var(--rule-soft)}
+.facet:last-child{border-bottom:none;padding-bottom:4px}
+.flabel{font-family:var(--sans);font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;
+  color:var(--accent-soft);margin:0 0 9px;display:flex;align-items:center;gap:8px}
+.flabel .dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.facet p{margin:0 0 11px}.facet p:last-child{margin-bottom:0}
+.facet ul{margin:4px 0 0;padding-left:20px}.facet li{margin:5px 0}
+.facet b{font-weight:600}
+em.term{font-style:normal;font-weight:600;color:var(--accent);font-variant:normal}
+code,.mono{font-family:var(--code);font-size:.86em;background:var(--mono-bg);color:var(--mono);padding:1px 5px;border-radius:4px}
+
+.formula{font-family:var(--code);font-size:14px;line-height:1.6;background:var(--mono-bg);color:var(--mono);
+  border-radius:9px;padding:13px 16px;margin:10px 0;overflow-x:auto;border:1px solid var(--rule-soft)}
+.formula .gloss{display:block;font-family:var(--sans);font-size:12px;color:var(--ink-soft);margin-top:7px}
+
+/* pros/cons */
+.pc{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:620px){.pc{grid-template-columns:1fr}}
+.pc-col{border-radius:10px;padding:14px 16px}
+.pc-col.pro{background:var(--good-wash)}
+.pc-col.con{background:var(--bad-wash)}
+.pc-col h4{font-family:var(--sans);font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin:0 0 8px;font-weight:700}
+.pc-col.pro h4{color:var(--good)}.pc-col.con h4{color:var(--bad)}
+.pc-col ul{margin:0;padding-left:17px}.pc-col li{margin:6px 0;font-size:14.5px}
+
+/* results table */
+.tbl-wrap{overflow-x:auto;margin:4px 0 2px;border:1px solid var(--rule-soft);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:9px 13px;border-bottom:1px solid var(--rule-soft)}
+th{font-family:var(--sans);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);
+  font-weight:700;background:var(--rule-soft)}
+tbody tr:last-child td{border-bottom:none}
+td.num{text-align:right}
+.win{color:var(--good);font-weight:700}
+
+/* takeaway / critique */
+.takeaway{background:var(--accent-wash);border-radius:10px;padding:15px 18px;font-family:var(--serif);
+  font-size:16px;line-height:1.5}
+.takeaway b{color:var(--accent)}
+.crit{border-radius:10px;padding:14px 18px;background:var(--note-wash);border:1px dashed var(--note)}
+.crit .flabel{color:var(--note)}.crit .flabel .dot{background:var(--note)}
+.crit p{font-size:14.5px;margin:0}
+
+/* deep-dive styling for tokenization */
+.paper.deep{border-color:var(--accent-soft);border-width:1.5px}
+.deepbadge{font-family:var(--sans);font-size:11px;font-weight:700;letter-spacing:.03em;padding:3px 9px;border-radius:999px;
+  background:var(--accent);color:#fff}
+:root[data-theme="dark"] .deepbadge{color:#0f141a}
+@media (prefers-color-scheme:dark){.deepbadge{color:#0f141a}}
+
+footer{font-family:var(--sans);font-size:13px;color:var(--ink-soft);margin-top:60px;padding-top:22px;border-top:1px solid var(--rule)}
+footer a{color:var(--accent);text-decoration:none}
+
+@media(max-width:900px){
+  .layout{grid-template-columns:1fr}
+  aside{position:static;height:auto;border-right:none;border-bottom:1px solid var(--rule);padding:22px}
+  main{padding:30px 22px 80px}
+  .toc{columns:2;gap:10px}
+}
+</style>
+
+<div class="layout">
+<aside>
+  <div class="brand">Papers · Active Reading</div>
+  <p class="brand-title">Ten papers, read closely</p>
+  <nav class="toc" id="toc">
+    <div class="toc-week">Week 0 · representation &amp; language</div>
+    <a href="#p11"><span class="n">11</span>Cross-lingual knowledge</a>
+    <div class="toc-week">Week 1 · model suites</div>
+    <a href="#p12"><span class="n">12</span>Matryoshka LM suites</a>
+    <div class="toc-week">Week 2 · architecture</div>
+    <a href="#p13"><span class="n">13</span>MSAR — depth attention</a>
+    <div class="toc-week">Week 3 · test-time compute</div>
+    <a href="#p14"><span class="n">14</span>Recurrent depth (Huginn)</a>
+    <div class="toc-week">Week 4 · the interface</div>
+    <a href="#p15"><span class="n">15</span>Tokenization survey ★</a>
+    <div class="toc-week">Week 5 · learning dynamics</div>
+    <a href="#p17"><span class="n">17</span>Spurious forgetting</a>
+    <div class="toc-week">Week 6 · the JEPA arc</div>
+    <a href="#p16"><span class="n">16</span>JEPA in language (×4)</a>
+  </nav>
+  <div class="controls">
+    <button class="btn" id="expandAll">Expand all</button>
+    <button class="btn" id="collapseAll">Collapse all</button>
+    <button class="btn" id="themeBtn" aria-label="Toggle theme">◐ Theme</button>
+  </div>
+</aside>
+
+<main>
+  <div class="hero-eyebrow">A companion to LLM_LEARNINGS · Chapters 11–17</div>
+  <h1>Every paper in the active-reading folder, taken apart</h1>
+  <p class="lede">Yes — the learnings notebook already writes up all ten PDFs in this folder, across seven chapters (the four JEPA papers share one). This page distills each into the facets that matter: <b>why it exists, what was actually built, the experiments, the numbers, the trade-offs, and the one idea to keep</b>. Each card ends with a blunt read on whether the notebook covers the paper well enough to understand it.</p>
+
+  <div class="verdict">
+    <h2>Coverage verdict <span class="pill ok">Sufficient — and then some</span></h2>
+    <p>The notebook is not a summary; it is a study resource. Every chapter carries the paper's <b>motivation, the technical method with its load-bearing equations, the experimental setup, results tables with real numbers, the drawbacks, the headline contribution, and takeaways</b>. For understanding the main points, what was done technically, and what to carry away, it is <b>more than enough</b>.</p>
+    <p>The honest limits — the same ones flagged per card below: it is <b>secondary</b> (you read the notebook, not the full proofs and appendices); a few headline results rest on a <b>single dataset or scale</b> (STP's 16×, recurrent depth at 3.5B); and the deepest math (JEPA's centroid-degeneracy bound, the forgetting ODE) is <b>stated and explained, not re-derived</b>. None of that blocks understanding — it bounds it.</p>
+  </div>
+
+  <div class="sectlabel">The papers</div>
+
+  <!-- ============ 11 ============ -->
+  <details class="paper" id="p11" open>
+    <summary>
+      <span class="chev">▶</span>
+      <div class="phead">
+        <span class="pnum">11</span>
+        <div class="pmeta">
+          <p class="ptitle">Why Pretraining Fails to Share Cross-Lingual Knowledge</p>
+          <p class="pauth">Gaber, Dolev, Fittschen, Cheng, Marton &amp; Choshen (Weizmann / Bar-Ilan / JHU / A*STAR / UW / MIT-IBM) · <code>arXiv 2609.19291</code> · Sep 2026</p>
+          <p class="pthesis">A model can read a fact in English and not "know" it in Arabic. This paper proves that gap is <b>born in pretraining</b> and is largely a <b>tokenization</b> phenomenon — then fixes it by changing nothing but the tokens.</p>
+          <div class="ptags"><span class="tag">multilingual</span><span class="tag">tokenization</span><span class="tag">causal design</span></div>
+        </div>
+      </div>
+    </summary>
+    <div class="pbody">
+      <div class="facet"><p class="flabel"><span class="dot"></span>Motivation</p>
+        <p>Big multilingual models <b>compartmentalise</b>: they store the same fact once per language, paying the capacity and compute cost of duplication. Everyone patches this <em class="term">after</em> pretraining (prompting, pre-translation, knowledge editing, activation steering, RL) — but a fact learned twice has already cost twice; making the two answers agree at inference refunds nothing. If the damage happens in pretraining, the fix must too. So the job is to (1) prove the failure originates there and (2) isolate its cause.</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Key idea &amp; the two obstacles it kills</p>
+        <p>Clean causal analysis is blocked by two problems: real corpora make <b>exposure untraceable</b> (you never know how often a fact was seen in each language), and natural languages <b>differ in everything at once</b> (script, syntax, frequency, semantics), so you can't blame any single factor. The method is two inventions that each kill one obstacle.</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Method — three instruments</p>
+        <ul>
+          <li><b>Fictional Knowledge Dataset (FKD).</b> 2,048 invented facts about synthetic entities (e.g. <em>"Cultramive sells silver-plated bicycles"</em>), each expanded into paraphrased training docs plus held-out MCQs. Because the facts are fictive, the <b>only</b> exposure is the one the experimenter injects — so counts <span class="mono">N_A(f), N_B(f)</span> are known exactly.</li>
+          <li><b>The CLeq score.</b> Fit one regression across all facts and take the ratio of cross-lingual to native slopes:
+            <div class="formula">acc_A(f) = α + β_A·N_A(f) + β_B·N_B(f) + ε<br>CLeq = 100 × β_B / β_A
+            <span class="gloss">β_A = accuracy per <b>native</b> exposure, β_B = per <b>cross-lingual</b> exposure. 100% = a foreign exposure is as good as a native one (perfect transfer); 0% = worthless (total compartmentalisation). The <b>ratio</b> is invariant to raw competence — a model that just learns everything better raises both slopes and leaves CLeq fixed.</span></div></li>
+          <li><b>The clone-language testbed.</b> Don't use two languages — take one (English) and copy it, shifting every token ID by the vocab size <span class="mono">V</span>, so the two "languages" are byte-identical and differ in <b>nothing but their token space</b>. If knowledge still won't cross, the disjoint tokens <em class="term">must</em> be the cause. <b>Soft-mapping</b> ties a fraction <span class="mono">p</span> of each matched embedding to measure partial sharing.</li>
+        </ul></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Experiments</p>
+        <p>Two scales trained from scratch to Chinchilla-optimal budgets (360M SmolLM2, 7B Llama-3 adaptation), BPE vocab 65,536. English = FineWeb-edu; Arabic = machine-translated; Russian = native web text. 50/50 token budget, document-disjoint so no parallel pair is ever seen together. FKD injected at <span class="mono">(N_A,N_B)</span> drawn from {0,20,100,1000}.</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Results</p>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Finding</th><th>Setting</th><th class="num">CLeq</th></tr></thead>
+          <tbody>
+            <tr><td>Born in pretraining; scale barely helps</td><td>En–Ar 360M → 7B</td><td class="num">0.9% → 5.9%</td></tr>
+            <tr><td>Standard fixes fail</td><td>code-switch / activation-align</td><td class="num">2.2% / 2.5%</td></tr>
+            <tr><td>Disjoint tokens alone suffice</td><td>clone, fully disjoint</td><td class="num">−2.6%</td></tr>
+            <tr><td>Sharing has a <b>threshold</b></td><td>soft-map 20% → 50% tied</td><td class="num">8.6% → 82.7%</td></tr>
+            <tr><td><b>The fix: Word-Wise Translation</b></td><td>En–Ar 360M native → WWT</td><td class="num win">0.9% → 12.6% (14×)</td></tr>
+            <tr><td>It's semantics, not inventory</td><td>shuffled dictionary</td><td class="num">3.0%</td></tr>
+          </tbody>
+        </table></div>
+        <p>Pretraining <b>actively drives aligned tokens apart</b>: even embeddings initialised identical decay to 78.6%, short of the reachable ceiling — alignment is something training fights. <b>WWT</b> (map each word into the other language's token space via an invertible dictionary, preserving word order) even <em>improves English perplexity</em> while seeing ~23% fewer Arabic docs.</p></div>
+
+      <div class="facet"><div class="pc">
+        <div class="pc-col pro"><h4>Strengths</h4><ul>
+          <li>Causal, not correlational — isolates one variable and proves sufficiency.</li>
+          <li>CLeq normalises across scales/recipes/pairs, with an empirically reachable ceiling.</li>
+          <li>WWT is a <b>data-level</b> fix: no parallel corpora, no aux loss, no architecture change, transparent at the interface.</li>
+        </ul></div>
+        <div class="pc-col con"><h4>Limits</h4><ul>
+          <li>Arabic is machine-translated ("translationese"); mitigated by native Russian, not eliminated.</li>
+          <li>CLeq is a linear fit to a log-shaped curve.</li>
+          <li>WWT inflates sequence length ~30% → inference cost; bilingual only; byte-level models untested.</li>
+        </ul></div>
+      </div></div>
+
+      <div class="facet"><div class="takeaway"><b>Takeaway.</b> Cross-lingual compartmentalisation is substantially a <b>tokenization</b> phenomenon: it appears between two identical copies of one language that differ only in token IDs, and shrinks when you unify the token space. Any time you unify knowledge across two <b>disjoint symbol interfaces</b> — languages, modalities, or different ticker/entity encodings of the same event — shared surface form is not enough; the representations must share <em>meaning</em>.</div></div>
+
+      <div class="facet crit"><p class="flabel"><span class="dot"></span>Is the notebook coverage enough? <span class="pill ok">Sufficient</span></p>
+        <p>Ch 11 carries the full causal argument, all three instruments with the CLeq equation, every results table, and the semantics-vs-inventory controls. You can reconstruct the paper's logic end-to-end. Only the significance tests and the asymmetry/embedding-analysis details are compressed — enough to understand, not to re-run.</p></div>
+    </div>
+  </details>
+
+  <!-- ============ 12 ============ -->
+  <details class="paper" id="p12">
+    <summary>
+      <span class="chev">▶</span>
+      <div class="phead">
+        <span class="pnum">12</span>
+        <div class="pmeta">
+          <p class="ptitle">Matryoshka Language Model Suites</p>
+          <p class="pauth">Nathan Godey &amp; Yoav Artzi (Cornell) · <code>arXiv 2608.09703</code> · Aug 2026</p>
+          <p class="pthesis">Train a whole family of model sizes as <b>one nested network</b> — the small models are literally the first layers of the big one — in a single run, at ~36% less compute and near-parity quality.</p>
+          <div class="ptags"><span class="tag">efficiency</span><span class="tag">distillation</span><span class="tag">speculative decoding</span></div>
+        </div>
+      </div>
+    </summary>
+    <div class="pbody">
+      <div class="facet"><p class="flabel"><span class="dot"></span>Motivation</p>
+        <p>Providers ship a <b>suite</b> (1B/8B/30B/70B) so each deployment picks its own cost/quality point. The usual way trains every size from scratch — three Transformers re-learning the same basic representations with fully separate weights, paid twice (training and serving). Matryoshka's thesis: a model suite is <b>one optimisation problem</b>, not three separate ones. The name is the nesting doll: <span class="mono">θ₁ ⊂ θ₂ ⊂ θ₃</span>.</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Method — nesting, the junction, free distillation</p>
+        <ul>
+          <li><b>Nesting.</b> Enforce strict containment with increasing widths; early blocks are shared by all larger models, each sub-model exits at its own LM head. The 3B suite allocates depths (24, 10, 5): the 500M runs 24 layers, 1.5B runs 34, 3B runs all 39. One forward pass produces <b>all three sub-models' logits</b>.</li>
+          <li><b>The junction (the key trick).</b> A width-<span class="mono">D_m</span> sub-model can't feed one expecting <span class="mono">D_{m+1}</span>. Concatenate the smaller output with a fresh embedding for the new channels — but first <b>rescale the old output to match the fresh embedding's norm</b> (Transformer outputs have much larger norm, which destabilises the low channels):
+            <div class="formula">õ_m = o_m · ‖e_{m+1}‖ / ‖o_m‖     then concat(e_{m+1}, õ_m)
+            <span class="gloss">Preserves <b>direction</b>, equalises <b>norms</b>. Not unit-normalisation, not LayerNorm. Adds <b>no parameters</b>.</span></div></li>
+          <li><b>Integrated distillation (free teacher).</b> Because every pass already yields all logits, the largest model teaches the smaller ones online, for free — no separate teacher. Each student mixes cross-entropy with a <span class="mono">stop_grad</span> KL to the big model's distribution, <span class="mono">α_d = 0.3</span> (lower than offline distillation).</li>
+        </ul></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Experiments</p>
+        <p>500M/1.5B/3B nested model, 35B tokens FineWeb-Edu, vs three independent models. Two regimes: <b>token-matched</b> (same 35B each — cheaper for similar quality?) and <b>compute-matched</b> (equal GPU budget — higher quality at same spend?). Seven zero-shot tasks, byte-normalised perplexity, speculative decoding on a 500M-draft/3B-verifier pair, plus a 50M/100M/200M ablation suite.</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Results</p>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Metric</th><th class="num">Conventional</th><th class="num">Matryoshka</th><th class="num">Outcome</th></tr></thead>
+          <tbody>
+            <tr><td>Suite size</td><td class="num">~5.2B</td><td class="num">~3.2B</td><td class="num">smaller</td></tr>
+            <tr><td>Training compute</td><td class="num">1.10e22</td><td class="num">7.0e21</td><td class="num win">−36%</td></tr>
+            <tr><td>500M/1.5B/3B accuracy</td><td class="num">47.0/52.4/53.5</td><td class="num">46.5/52.2/53.3</td><td class="num">within 0.5pt</td></tr>
+            <tr><td>Max batch (spec. pair)</td><td class="num">64</td><td class="num">102</td><td class="num win">+59%</td></tr>
+            <tr><td>Greedy spec. throughput</td><td class="num">2,100 tok/s</td><td class="num">2,650 tok/s</td><td class="num win">+26%</td></tr>
+          </tbody>
+        </table></div>
+        <p>Ablation (lower PPL better): independent 20.05 → full Matryoshka <b>20.07</b> (near-parity); zero-padding junction 20.61 (worst). <b>Both</b> the norm-matching junction and the distillation term carry weight. Speculative decoding wins twice: the draft <em>is</em> the verifier's first layers (shared KV, ~271 vs ~376 KiB/token) <em>and</em> joint training raises draft–verifier agreement, since expected acceptance = <span class="mono">1 − TV(p,q)</span>.</p></div>
+
+      <div class="facet"><div class="pc">
+        <div class="pc-col pro"><h4>Strengths</h4><ul>
+          <li>One run → N models; distillation is a by-product of the forward pass.</li>
+          <li>Each exit is a real standalone checkpoint (own width/depth/KV), unlike early-exit.</li>
+          <li>Nesting makes speculative decoding substantially faster — shared weights/KV + higher acceptance.</li>
+        </ul></div>
+        <div class="pc-col con"><h4>Limits</h4><ul>
+          <li><b>Efficiency, not a smarter model</b> — near-parity, not higher quality.</li>
+          <li>The "36%" is GPU-time × peak-FLOPs, not an exact op count; internal figures disagree slightly.</li>
+          <li>Pretraining only; too-high α_d (0.5–0.7) <em>hurts</em> the larger models.</li>
+        </ul></div>
+      </div></div>
+
+      <div class="facet"><div class="takeaway"><b>Takeaway.</b> A model suite is an optimisation problem. Nest increasing-width sub-models into one jointly-trained network with a parameter-free norm-matching junction and free online distillation, and you get the whole family in a single run — <em>and</em> a faster speculative-decoding pair for free.</div></div>
+
+      <div class="facet crit"><p class="flabel"><span class="dot"></span>Is the notebook coverage enough? <span class="pill ok">Sufficient</span></p>
+        <p>Ch 12 has the nesting scheme, the exact norm-matching junction equation, the distillation loss, both comparison regimes, the full results and ablation tables, and the speculative-decoding math. The only soft spot is the compute-accounting reconciliation — which the notebook flags as unresolved, mirroring the paper.</p></div>
+    </div>
+  </details>
+
+  <!-- ============ 13 ============ -->
+  <details class="paper" id="p13">
+    <summary>
+      <span class="chev">▶</span>
+      <div class="phead">
+        <span class="pnum">13</span>
+        <div class="pmeta">
+          <p class="ptitle">Multi-Stream Attention Residuals (MSAR)</p>
+          <p class="pauth">Qin, Zhang, Dai, Zou, Wu, Yang, Xia, Yao, Liu &amp; Yan (SJTU / Xiaohongshu "Dots Studio") · <code>arXiv 2610.13630</code> · Oct 2026</p>
+          <p class="pthesis">Reinterpret the residual stream as <b>attention along the depth axis</b> — and generalise it from single-head to true <b>multi-head</b>, cheaply, for a 1.58× iso-loss compute speedup.</p>
+          <div class="ptags"><span class="tag">architecture</span><span class="tag">MoE</span><span class="tag">residual stream</span></div>
+        </div>
+      </div>
+    </summary>
+    <div class="pbody">
+      <div class="facet"><p class="flabel"><span class="dot"></span>Motivation — depth dilution</p>
+        <p>Adding layers yields diminishing returns because the <b>residual stream</b> performs depth mixing with <em>fixed unit coefficients</em> — every past layer's output is dumped into one accumulating vector:</p>
+        <div class="formula">h_{l+1} = h_l + f_l(h_l)   ⟹   h_l = Σ v_i
+        <span class="gloss">Two costs: later layers read the <b>accumulated</b> state (a feature from layer 3 is hard to retrieve at layer 40), and as the running state grows each new update is smaller relative to it — <b>depth-wise information dilution</b>.</span></div>
+        <p>Recent work rethinks the design: <b>Hyper-Connections</b> widen into parallel streams (linear-attention depth memory); <b>AttnRes</b> replaces the fixed sum with content-dependent softmax retrieval over earlier outputs — single-head attention along depth. The question: can we have <b>multi-head</b> attention on the depth axis?</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>The design challenge (two failed routes)</p>
+        <p>Making depth attention multi-head is non-trivial. <b>(a) Channel-splitting</b> the hidden state into head fragments (as sequence MHA does) <em>degraded</em> performance — in depth attention the retrieved "value" <em>is</em> the hidden state and must stay a coherent whole. <b>(b) HC-style write-back</b> keeps candidates full-dimensional, but they're just scalar reweightings of one vector — after normalisation the keys are near-identical, so heads have no diversity. The core problem: <b>build diverse heads from one layer output without breaking its full-dimensional integrity.</b></p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Method — diversity from the sequence axis</p>
+        <ul>
+          <li><b>1. Multi-stream source expansion (via convolution).</b> Expand each source into <span class="mono">m</span> full-dimensional streams using lightweight <b>causal depthwise 1-D convolutions</b> of different kernel sizes (default: original + kernels {4,8,12}, so <span class="mono">m=4</span>). Each stream is a full-dim <em>view</em> of the same source at a different contextual scale; causal, so no future leak.</li>
+          <li><b>2. Per-stream depth attention.</b> Each stream gets its own learned query and does softmax retrieval over the depth history — genuine multi-head depth attention, every head full-dimensional.</li>
+          <li><b>3. Lightweight fusion.</b> An mHC-style scalar mixer (small projection + sigmoid) fuses the <span class="mono">m</span> streams — not a costly md×d projection.</li>
+          <li><b>Block MSAR + systems tricks.</b> Partition layers into ~8 blocks; store only single-stream summaries and expand on demand (streams are deterministic conv functions), fuse conv-expansion with attention into one kernel. Net overhead at 28B MoE: <b>+0.5% FLOPs, +0.3% activated params</b>.</li>
+        </ul></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Experiments</p>
+        <p>DeepSeekMoE-style Transformers (SwiGLU, GQA, RMSNorm, RoPE, Qwen2 tokenizer, seq 8192) at 10B (ablations), 18B and 28B MoE (main). Baselines: Vanilla, mHC, AttnRes. 12 downstream benchmarks (general / code-math / Chinese); scaling-law fit for iso-loss speedup.</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Results</p>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Avg over 12 benchmarks</th><th class="num">Vanilla</th><th class="num">mHC</th><th class="num">AttnRes</th><th class="num">MSAR</th></tr></thead>
+          <tbody>
+            <tr><td>18B MoE</td><td class="num">37.5</td><td class="num">41.7</td><td class="num">41.8</td><td class="num win">45.7</td></tr>
+            <tr><td>28B MoE</td><td class="num">44.6</td><td class="num">47.4</td><td class="num">49.4</td><td class="num win">52.4</td></tr>
+            <tr><td>Iso-loss speedup vs Vanilla</td><td class="num">1.0×</td><td class="num">1.30×</td><td class="num">1.35×</td><td class="num win">1.58×</td></tr>
+          </tbody>
+        </table></div>
+        <p>MSAR wins <b>all 12 benchmarks at both scales</b>. The decisive ablation: removing the convolutions (identical streams, distinct queries only) rises from 1.847 to 1.862 loss — the gain comes from <b>source diversity</b>, not merely multiple query heads. A hand-built AttnRes+mHC hybrid reaches only 1.861 — MSAR's advantage is its <em>specific design</em>. <span class="mono">m=2</span> already captures most of it; <span class="mono">m=8</span> barely beats <span class="mono">m=4</span>.</p></div>
+
+      <div class="facet"><div class="pc">
+        <div class="pc-col pro"><h4>Strengths</h4><ul>
+          <li>Large quality/compute gains for almost no overhead (+0.5% FLOPs); matches AttnRes's storage.</li>
+          <li>Diversity without breaking integrity — conv views keep every head full-dimensional.</li>
+          <li>Drop-in with AttnRes's block mode; validated at genuine 18B/28B MoE scale.</li>
+        </ul></div>
+        <div class="pc-col con"><h4>Limits</h4><ul>
+          <li>Extra memory traffic vs AttnRes (retrieved streams re-read for fusion) — the one place it isn't free.</li>
+          <li>Diminishing returns past m=4 and finer-than-8 blocks.</li>
+          <li>Only MoE pretraining, likelihood/benchmark metrics — no dense, instruction-tuned, or RL/agentic results.</li>
+        </ul></div>
+      </div></div>
+
+      <div class="facet"><div class="takeaway"><b>Takeaway.</b> A deep stack is doing <b>retrieval over its own history</b> — HC/mHC as recurrent depth memory, AttnRes as single-head softmax depth attention, MSAR as multi-head. <em>Where</em> you spend compute (better depth-wise retrieval) can beat simply <em>adding</em> parameters: an iso-loss speedup is free quality per FLOP.</div></div>
+
+      <div class="facet crit"><p class="flabel"><span class="dot"></span>Is the notebook coverage enough? <span class="pill ok">Sufficient</span></p>
+        <p>Ch 13 has the residual-as-depth-attention framing, the two failed routes, all three method steps, the efficiency tricks with the exact overhead numbers, the full downstream/scaling tables, and the diversity-isolating ablation. The convolution math is sketched rather than fully specified, but the mechanism and why it works are clear.</p></div>
+    </div>
+  </details>
+
+  <!-- ============ 14 ============ -->
+  <details class="paper" id="p14">
+    <summary>
+      <span class="chev">▶</span>
+      <div class="phead">
+        <span class="pnum">14</span>
+        <div class="pmeta">
+          <p class="ptitle">Scaling Test-Time Compute with Latent Reasoning (Recurrent Depth)</p>
+          <p class="pauth">Geiping, McLeish, Jain, Kirchenbauer, Singh, Bartoldson, Kailkhura, Bhatele &amp; Goldstein (ELLIS Tübingen / MPI-IS / U. Maryland / LLNL) · <code>arXiv 2502.05171</code> · Feb 2025 · model "Huginn-0125", 3.5B / 800B tokens</p>
+          <p class="pthesis">Think harder <b>without speaking</b>: loop a shared core block in latent space an arbitrary number of times before emitting one token. A third scaling axis — no CoT data, small context.</p>
+          <div class="ptags"><span class="tag">test-time compute</span><span class="tag">recurrent depth</span><span class="tag">adaptive compute</span></div>
+        </div>
+      </div>
+    </summary>
+    <div class="pbody">
+      <div class="facet"><p class="flabel"><span class="dot"></span>Motivation — the cost of thinking out loud</p>
+        <p>The dominant recipe (o1, R1) scales test-time compute by emitting long chains-of-thought. That carries three structural costs: it <b>needs bespoke CoT data</b>; it <b>needs long context</b> (every thought is a KV-cache token); and it is <b>lossy</b> — every internal step must be projected down to a single discrete token before the next begins, squeezing spatial/parallel reasoning through a one-token bottleneck. The claim: forcing expensive internal reasoning to always verbalise "appears wasteful."</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Key idea — give the transformer a block that loops</p>
+        <p>Embed the input, apply a shared <b>recurrent core</b> <span class="mono">R</span> some number of times <span class="mono">r</span> (chosen fresh at test time), then decode. More iterations = more depth = more thinking, with <b>no extra tokens and no CoT data</b>. 8 real layers iterated 32× behaves like a 132-layer network; at 3.5B params it burns FLOPs like a ~32B dense model and keeps improving up to a <b>~50B-equivalent</b> budget. Recurrent depth is a <b>third scaling axis</b>, orthogonal to more parameters and more output tokens.</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Method — prelude / core / coda + randomised unrolling</p>
+        <div class="formula">e = P(x);   s₀ ~ 𝒩(0,σ²I);   s_i = R(e, s_{i-1})  for i=1..r;   p = C(s_r)
+        <span class="gloss">P = prelude (embed), R = looped core, C = coda (un-embed + tied head). The large model is (l_P,l_R,l_C)=(2,4,2): only 8 real layers → 2+4r+2 = 132 effective at r=32.</span></div>
+        <ul>
+          <li><b>Input injection every step.</b> <span class="mono">e</span> is re-fed at every iteration (like re-supplying the data in gradient descent) — otherwise the loop only depends on its boundary condition.</li>
+          <li><b>Random initial state → path independence.</b> Starting from noise makes the recurrence converge to a state independent of initialisation, so it <b>extrapolates</b> to more iterations at test time. Feeding the step index in breaks this.</li>
+          <li><b>Randomised unrolling objective.</b> Sample a different <span class="mono">r</span> per sequence from a heavy-tailed log-normal-Poisson (mean 32); most steps cheap, the occasional long unroll teaches extrapolation. <b>Truncated backprop</b> through only the last k=8 iterations keeps memory independent of <span class="mono">r</span>.</li>
+          <li><b>Load-bearing recipe.</b> At scale, two runs collapsed — representation collapse (all tokens predict the same state) and a recurrence-ignoring local minimum. Fixed by a <b>"sandwich" norm</b> (normalise before <em>and</em> after each sub-block), a learned adapter, an embedding scale, and dropping peak LR to 4e-5. Trained on Frontier (up to 4096 AMD MI250X), data-parallel only.</li>
+        </ul></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Experiments</p>
+        <p>Huginn-0125 at test-time <span class="mono">r ∈ {1,4,8,16,32,64}</span>. Baselines: Amber-7B, Pythia, OLMo-1B/7B/OLMo-2, StarCoder2 — plus a <b>non-recurrent twin</b> (identical architecture, single core pass, 180B tokens) as the clean ablation. Harnesses: lm-eval-harness zero-shot, GSM8K+CoT, MATH, MBPP/HumanEval, MTBench. Emergent-ability probes for adaptive exit, KV sharing, continuous CoT, self-speculative decoding, PCA of trajectories.</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Results</p>
+        <ul>
+          <li><b>Compute in = performance out.</b> Accuracy rises monotonically with recurrence; saturation is <b>task-dependent</b> — easy tasks plateau by ~8 iterations, GSM8K-CoT keeps improving to 32–64. More few-shot context <em>raises</em> the saturation point (it spends more latent compute when there's more to reason over).</li>
+          <li><b>Punches above its size.</b> ~on par with first-gen OLMo-7B on standard benchmarks; on <b>math</b> beats everything except OLMo-2 (an EMA checkpoint hits <b>47.2% GSM8K at r=64</b>); on <b>code</b> beats all general open models.</li>
+          <li><b>Gains live in the recurrence.</b> vs the non-recurrent twin, it wins most on <em>hard</em> tasks (GSM8K-CoT ≈5×); extra training is encoded <b>into the iterated block</b>, not the prelude/coda (the r=1 score barely moves from 180B→800B).</li>
+          <li><b>Zero-shot emergent abilities</b> that usually need bespoke training: per-token adaptive compute via KL early-exit (exits vary by topic), KV-cache sharing with no quality drop, continuous latent CoT, and self-speculative decoding with no draft model. PCA shows tokens that <b>converge</b>, fall into <b>orbits</b> (arithmetic), or drift along <b>sliders</b> — while staying path-independent.</li>
+        </ul></div>
+
+      <div class="facet"><div class="pc">
+        <div class="pc-col pro"><h4>Strengths</h4><ul>
+          <li>Scales test-time compute with <b>no CoT data</b> and small context windows.</li>
+          <li>Can represent reasoning that doesn't verbalise cleanly.</li>
+          <li>Adaptive compute, KV sharing, self-speculative decoding fall out <b>zero-shot</b>.</li>
+          <li>More FLOPs/param → higher device utilisation when interconnect-bound.</li>
+        </ul></div>
+        <div class="pc-col con"><h4>Limits</h4><ul>
+          <li>Proof-of-concept: uncurated data, LR never cooled (patched with EMA), 0.8T tokens is small by modern standards.</li>
+          <li><b>Fragile at scale</b> — two runs collapsed; the sandwich-norm/low-LR recipe is unforgiving.</li>
+          <li>Latent thoughts are <b>un-inspectable</b>; a small recurrent model memorises fewer facts.</li>
+          <li>No post-training (RL/SFT) explored — base model only.</li>
+        </ul></div>
+      </div></div>
+
+      <div class="facet"><div class="takeaway"><b>Takeaway.</b> <b>more test-time compute = more latent iterations ≠ more output tokens.</b> Loop a shared core on a random number of unrolls with input injection and truncated backprop, and a 3.5B model "thinks" its way to ~50B-equivalent reasoning — at the cost of fragile training and thoughts you can't read. The most directly <em>actionable</em> idea in the set for a world-simulator: deliberate longer on ambiguous market states, exit early on obvious ones.</div></div>
+
+      <div class="facet crit"><p class="flabel"><span class="dot"></span>Is the notebook coverage enough? <span class="pill deep">Deep</span></p>
+        <p>Ch 14 is one of the most complete chapters — macro/micro architecture with equations, the unrolling distribution, the two failed runs and the exact fix, the non-recurrent-twin ablation, all emergent abilities, and the latent-dynamics taxonomy (orbits/sliders). You could explain this paper to someone else from the chapter alone.</p></div>
+    </div>
+  </details>
+
+  <!-- ============ 15 — DEEP DIVE ============ -->
+  <details class="paper deep" id="p15">
+    <summary>
+      <span class="chev">▶</span>
+      <div class="phead">
+        <span class="pnum">15</span>
+        <div class="pmeta">
+          <p class="ptitle">Tokenization — A Survey for Modern NLP <span class="deepbadge">Deep dive</span></p>
+          <p class="pauth">Cognetta (Google) et&nbsp;al. — a ~35-author "Token##ization" community effort · Late-2026 · ~99pp body</p>
+          <p class="pthesis">The layer <b>below the embedding</b>: a frozen, lossy compression function that silently sets the units of everything downstream — and is responsible for a surprising share of the failures we blame on "the model."</p>
+          <div class="ptags"><span class="tag">survey</span><span class="tag">BPE / Unigram</span><span class="tag">the token tax</span><span class="tag">everything to know</span></div>
+        </div>
+      </div>
+    </summary>
+    <div class="pbody">
+      <div class="facet"><p class="flabel"><span class="dot"></span>Motivation — the understudied interface</p>
+        <p>Tokenization was <b>≤2% of all NLP/ML papers in 2025</b>. The field froze on a few subword schemes for structural reasons: tokenizer ablations are ruinously expensive and noisy at web scale; <b>perplexity is not comparable across tokenizers</b> (more tokens ⇒ lower per-token perplexity mechanically), so you can't cheaply tell which is better; distilled families assume a shared vocab; benchmarks fix the tokenizer to make perplexity comparable. Yet the failures are everywhere — arithmetic errors, the "how many r's in <em>strawberry</em>" problem (<span class="mono">strawberry</span> is <b>one token</b>), adversarial holes, and a large cross-language cost gap: the <b>token tax</b>. The survey's second goal is to <b>re-energise the field</b> with metrics and benchmarks that turn tokenizer choice into a tunable, auditable parameter.</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Background — the granularity spectrum &amp; the vocabulary bottleneck</p>
+        <p>A tokenizer is <span class="mono">Tokenize: Σ* → V*</span> with a <b>many-to-one</b> detokenize, so the true string probability marginalises over every tokenisation that spells it: <span class="mono">p(s) = Σ_{t∈T(s)} p(t)</span> (in practice one <b>canonical</b> tokenisation dominates; gap usually &lt;0.5%). The design space sits between two bad extremes:</p>
+        <ul>
+          <li><b>Word-level</b> — fatal OOV/UNK and vocabulary blow-up (English ≥10⁶ words → &gt;4B embedding params at d=4096).</li>
+          <li><b>Character / byte-level</b> — kills OOV with a tiny 256-token vocab, typo-robust, but sequences ~10× longer (<span class="mono">California</span> = 10 tokens). Length is the tax.</li>
+          <li><b>Subword</b> — the synthesis that won: data-driven, learned by compression, no OOV (falls back to bytes) while packing word-like information.</li>
+        </ul>
+        <div class="formula">Vocabulary bottleneck: embedding + output softmax cost O(|V|·d)
+        <span class="gloss">Small models: <b>30–60% of all parameters</b> (Gemma-4 E2B: 262k vocab → 59.8% of params). Large MoE: &lt;1% (gpt-oss-120b: 0.99%). This one fact drives most of the scaling-law tension.</span></div></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>The taxonomy — the three core algorithms</p>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Algorithm</th><th>Training</th><th>Inference</th><th>Character</th></tr></thead>
+          <tbody>
+            <tr><td><b>BPE</b> (the workhorse)</td><td>bottom-up, greedy: repeatedly merge the <b>most frequent adjacent pair</b> to target |V|</td><td>replay merges in order; provably <b>linear-time</b></td><td>Byte-BPE (GPT-2 on) is the de-facto standard; nearly every SOTA model, vocab 100–275k</td></tr>
+            <tr><td><b>Unigram LM</b> (SentencePiece)</td><td>top-down: start large, run <b>EM</b>, prune tokens whose removal costs least log-likelihood</td><td>most probable segmentation by <b>Viterbi</b> (or sample → subword regularisation)</td><td>more morphologically plausible than BPE, but lost on inference speed</td></tr>
+            <tr><td><b>WordPiece</b> (BERT)</td><td>merge the pair maximising a PMI-like score P(x,y)/(P(x)P(y))</td><td>greedy <b>MaxMatch</b> (longest-prefix), needs only the vocab</td><td>vocabulary-only decoding</td></tr>
+          </tbody>
+        </table></div>
+        <p><b>BPE variants</b> fix its greediness and junk: TrimmedBPE/leaf-pruning, <b>PickyBPE</b> (remove intermediate tokens via Intersection-over-Self), BPE-knockout (respect morpheme boundaries), <b>SuperBPE/BoundlessBPE</b> (superword tokens crossing whitespace), <b>Parity-aware BPE</b> (each merge from the worst-compressed language — fairness), BPE-dropout (regulariser). Beyond the big three: contextual vocabs (<b>SaGe</b>), globally-optimised construction (<b>VOLT</b> via optimal transport, <b>ConvexTok</b> via integer program), and training-agnostic inference objectives on a fixed vocab (MaxMatch, PathPiece/shortest-path, FLOTA, lattice).</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Key issues (the useful-to-know list)</p>
+        <ul>
+          <li><b>Vocab-size trade-off.</b> Bigger vocab ⇒ fewer/longer tokens (better compression) but more embedding params. Heuristic: pick the largest vocab where 95% of tokens occur ≥100 times.</li>
+          <li><b>The token tax.</b> Frequency-based training over an imbalanced corpus <b>oversegments</b> low-resource languages. Because attention is O(n²), 2× tokens ≈ 4× compute — generating the UDHR costs up to <b>3.8× more for Burmese than English</b>; the labour-time-equivalent gap USA vs Myanmar is <b>54.3×</b>. Algorithm choice is language-dependent (Germanic → BPE, Romance/complex → Unigram).</li>
+          <li><b>Numbers / arithmetic.</b> Modern models use greedy 3-digit groups (<span class="mono">8675309 → [867][530][9]</span>) — but left-to-right grouping <b>misaligns with right-to-left place value</b>. Fixes: right-to-left grouping, reverse-digit generation, place-value hints, <span class="mono">&lt;NUM&gt;</span> placeholders.</li>
+          <li><b>Code.</b> Generic BPE ignores grammar; identical code tokenises differently under reformatting. Metric: <b>AST alignment</b> of token boundaries to syntax-tree leaves.</li>
+          <li><b>Glitch tokens</b> (<span class="mono">SolidGoldMagikarp</span>). <b>Undertrained tokens</b> whose embeddings sit near initialisation corrupt representations — a live attack surface.</li>
+          <li><b>Character tasks.</b> Because <span class="mono">strawberry</span> is one opaque token, the model can't "see" its letters (benchmarks CUTE, CharBench, LMentry, EXECUTE).</li>
+          <li><b>Compression vs performance.</b> More compression <em>should</em> raise information density — but several studies find <b>no clear relationship</b>. A genuine open controversy.</li>
+        </ul></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Evaluation — the metric menu</p>
+        <p><b>Extrinsic</b> (train a model, measure downstream) is most faithful but expensive and confounded — and perplexity isn't cross-tokenizer comparable, so use <b>bits-per-byte</b> (the standard), bits-per-char/word, mean token rank. <b>Intrinsic</b> (seconds to compute) group by what they need: <em>compression</em> — <b>fertility</b> (avg tokens/word), bytes-per-token, tokenizer parity; <em>information-theoretic</em> — <b>Rényi efficiency</b> (correlates with MT quality but is <b>gameable</b>); <em>fairness</em> — a tokenizer <b>Gini coefficient</b> over per-language cost; <em>linguistic</em> — morphological-alignment F1, MorphScore, cognitive plausibility (vs human reading times). The honest caveat the survey keeps returning to: most intrinsic metrics are weak, sometimes contradictory predictors of downstream quality, and the ones that correlate are gameable.</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Results — the census &amp; the "abolish the vocabulary" frontier</p>
+        <p>Empirical backbone: a census of <b>423,650 loadable HuggingFace models, 24,798 distinct tokenizers</b>. BPE is nearly universal (vocab 100–275k); <b>94% of surveyed models use a tokenizer byte-identical to another's</b>; the top-10 by downloads = 65.9% of 27.9B downloads (BERT-uncased alone 23.2%). The outlier is <b>Claude</b> — reverse-engineered as <b>shortest-path</b> (not BPE) with explicit casing tokens and a notably <em>small</em> vocab (est. dropping to ~16k at Claude 4.7+).</p>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Beyond subword</th><th>Idea</th><th>Trade-off</th></tr></thead>
+          <tbody>
+            <tr><td><b>Byte / tokenizer-free</b> (ByT5, CANINE)</td><td>256-token vocab, no OOV, attack-robust</td><td>long sequences, slow byte decoding</td></tr>
+            <tr><td><b>Hierarchical / latent</b> (MegaByte, BLT, H-Net, Bolmo)</td><td>byte I/O, compressed internal sequence; BLT splits at next-byte <b>entropy spikes</b></td><td>generation still byte-by-byte slow</td></tr>
+            <tr><td><b>Visual / pixel</b> (PIXEL, DeepSeek-OCR)</td><td>no vocab, attack-robust, 10× compression at 97% recovery</td><td>generation needs lossy OCR</td></tr>
+          </tbody>
+        </table></div></div>
+
+      <div class="facet"><div class="pc">
+        <div class="pc-col pro"><h4>What the survey delivers</h4><ul>
+          <li>First comprehensive <b>LLM-era</b> survey of tokenization as a unified field.</li>
+          <li>Precise train/inference taxonomy with reference implementations.</li>
+          <li>A consolidated metric menu that makes tokenizer choice <b>auditable</b>.</li>
+          <li>An empirical census of what the field actually ships + the automata/hardness theory.</li>
+        </ul></div>
+        <div class="pc-col con"><h4>Sobering limits</h4><ul>
+          <li>The tokenizer is <b>disjoint from model training</b> — static, no true end-to-end optimisation.</li>
+          <li>Regex pretokenizers are brittle; byte fallback still inflates non-Latin scripts; Semitic root-and-pattern morphology is impossible for substring tokenizers.</li>
+          <li>Theory is hard: tokenisation optimisation is <b>NP-hard and APX-complete</b>; BPE's worst-case ratio is unbounded — yet lands within ~1% of optimal in practice.</li>
+          <li>Does <b>not</b> resolve the compression-vs-performance debate.</li>
+        </ul></div>
+      </div></div>
+
+      <div class="facet"><div class="takeaway"><b>Takeaway.</b> <b>The tokenizer is a frozen, lossy compression function that silently sets the units of everything downstream.</b> Most "model" failures at the character, number, and cross-language level are really tokenisation failures — and because perplexity hides them, you only catch them with tokenisation-aware metrics (bits-per-byte, fertility, parity). Practical defaults: ship byte-BPE unless you have a reason; measure fertility/bpb across your actual domains; reach past subword only when robustness &gt; decoding speed; and treat tokenisation as a first-class hyperparameter for arithmetic- or code-heavy tasks (financial text — prices, rates, tickers — is exactly the case).</div></div>
+
+      <div class="facet crit"><p class="flabel"><span class="dot"></span>Is the notebook coverage enough? <span class="pill deep">Deep — the standout chapter</span></p>
+        <p>This was the paper you flagged as long, so I critiqued Ch 15 closely. It holds up: a 99-page survey is compressed into the full granularity spectrum, all three core algorithms with their training/inference distinction, the variant zoo, every key issue (vocab size, token tax with the 3.8×/54.3× numbers, numbers, code, glitch tokens, the compression controversy), the full metric menu, the census with the Claude outlier, and the byte/latent/visual frontier — plus the NP-hardness result. <b>For understanding the main points and what to <em>do</em> with them, it is sufficient on its own.</b> What it necessarily omits from a survey this size: the per-method reference pseudocode, the full reference index, and exhaustive citations — so use the chapter to <em>navigate</em> the survey, and open the original when you need a specific method's exact algorithm.</p></div>
+    </div>
+  </details>
+
+  <!-- ============ 17 ============ -->
+  <details class="paper" id="p17">
+    <summary>
+      <span class="chev">▶</span>
+      <div class="phead">
+        <span class="pnum">17</span>
+        <div class="pmeta">
+          <p class="ptitle">When Forgetting Is Not Catastrophic — The Mechanics of Spurious Forgetting</p>
+          <p class="pauth">Palit, Draye, Zucchet, Jin &amp; Schölkopf (MPI-IS Tübingen / Toronto+Vector / EuroSafeAI / Stanford / ELLIS) · <code>arXiv 2610.08718</code> · Oct 2026</p>
+          <p class="pthesis">Much of what we call catastrophic forgetting is <b>reversible hiding, not erasure</b> — and it's driven by normalization. Old accuracy collapses, then <b>recovers while training continues only on new facts</b>.</p>
+          <div class="ptags"><span class="tag">continual learning</span><span class="tag">mechanistic</span><span class="tag">normalization</span></div>
+        </div>
+      </div>
+    </summary>
+    <div class="pbody">
+      <div class="facet"><p class="flabel"><span class="dot"></span>Motivation — hiding vs erasing</p>
+        <p>Finetune on new facts and old-fact accuracy drops. We reflexively call it catastrophic forgetting and reach for replay. The hook (Figure 1): finetuning on new facts <b>alone, no replay</b> produces a drop that <b>undoes itself</b> — old accuracy collapses, recovers while training continues only on new facts, then slowly erodes. Since no old fact is ever shown again, the recovery proves the knowledge was never gone. <b>Catastrophic forgetting</b> is loss of <em>knowledge</em>; <b>spurious forgetting</b> is loss of <em>access</em> (the fact is stored, recoverable by a different prompt or a few replay steps). The sharp problem: accuracy at a single checkpoint <b>cannot distinguish erasure from hiding</b>.</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Key idea — two superimposed processes</p>
+        <p>Forgetting is <b>two processes on different timescales</b>: a shared, reversible <b>"common shift"</b> that moves all old memories <em>together</em> (hiding), and a slow, irreversible fact-specific <b>"drift"</b> that moves them <em>apart</em> (true erosion). Only the second is catastrophic — and the first is driven by a surprising culprit: <b>normalization</b>, which both amplifies the hiding and then, once the new facts are actually learned, withdraws it.</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Method — decomposition, the ODE, interventions</p>
+        <p>Triangulated across three apparatuses: a minimal associative-memory model, an attention-only Transformer on synthetic biographies, and a real pretrained LM. The controlled phenomenon has three named phases: <b>Collapse → Recovery → Erosion</b>. Each fact's key has a shared and an individual part:</p>
+        <div class="formula">k_i = √α·μ + √(1−α)·e_i          (α = shared-structure strength)
+        <span class="gloss">Three ingredients are each <b>necessary</b>: shared keys (α&gt;0), new answers concentrated in one vocab region, and normalization.</span></div>
+        <p><b>Collapse:</b> in high dimensions individual parts are near-orthogonal, so every old state moves in the <em>same</em> direction at speed ∝α — a common logit bias toward the new answers. RMSNorm amplifies it. <b>Recovery</b> follows a closed-form scalar ODE for the shift magnitude <span class="mono">s</span>: new facts start "confidently wrong," so <span class="mono">s</span> grows and self-reinforces; once each new fact's individual part learns to point at its own answer, the shift <b>peaks and retracts</b>, re-exposing the old facts. Recovery waits for <em>fact-specific</em> learning, which is slow. <b>Kill normalization and the restoring term vanishes</b> — collapse becomes permanent.</p>
+        <div class="formula">h_a(t) − h_a(0) = √α·ΔW₁·μ   +   √(1−α)·ΔW₁·e_a
+                         └ common shift ┘   └ individual drift ┘
+                          (reversible)        (no restoring force → catastrophic)
+        </div>
+        <p><b>Practical repair:</b> because the shared write dominates early and concentrates in the top singular direction, <b>subtract the top singular direction of every weight update</b> — no internals, no replay, no probe.</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Experiments</p>
+        <p>Minimal model (d=128, V=32, 128 facts/set, α=0.5). Controlled 8-layer attention-only Transformer on synthetic biographies. Real LM: <b>OLMo-2 1B</b> — old facts = CounterFact items it already answers; new facts of two kinds: <b>synthetic</b> (answers share no first token → subjects "say nothing") and <b>real entities</b> (subject hints at the answer → "say something"). Finetune with no replay.</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Results</p>
+        <ul>
+          <li><b>Three phases reproduce at every scale</b> — minimal model, controlled Transformer, and OLMo-2 1B.</li>
+          <li><b>Recovery is timed by learning, not steps.</b> Across settings the trough moves ~3× in step count, yet new-fact accuracy at the trough is nearly constant (36–44%).</li>
+          <li><b>The collapse is hiding.</b> At the trough, 93% (minimal) / 86% (Transformer) of old facts still rank their correct answer first <em>within their half</em> despite ~12–17% accuracy — predictions just mass onto the new region.</li>
+          <li><b>The repair works on a real LM.</b> Removing the top singular direction restores OLMo-2 recall: synthetic 0.28→0.77, real entities 0.73→0.88; a random-direction control does nothing. It's <em>not</em> a training rewind — at matched new-fact accuracy it recalls <em>more</em> old facts.</li>
+          <li><b>The generalization–recovery trade-off.</b> With real entities (subjects predict answers) old facts <b>never recover</b> — the shared direction keeps <em>helping</em> new-fact recall, so the shift is never withdrawn. What makes the model generalize is exactly what stops it recovering old facts.</li>
+          <li><b>Replay ablation:</b> replaying 16/128 old facts lifts the trough (0.17→0.50) but final accuracy only 0.54→0.62 — replay fights the shift but <b>cannot touch fact-specific erosion</b>.</li>
+        </ul></div>
+
+      <div class="facet"><div class="pc">
+        <div class="pc-col pro"><h4>Strengths</h4><ul>
+          <li>Separates two mechanisms a single accuracy number conflates — with a closed-form ODE.</li>
+          <li>Causal: adding/removing the common component turns the collapse on and off.</li>
+          <li>A model-agnostic, internals-free, replay-free repair that works on a real LM.</li>
+        </ul></div>
+        <div class="pc-col con"><h4>Limits</h4><ul>
+          <li>Narrow to factual recall (first-token accuracy); not reasoning or skills.</li>
+          <li>One real model (OLMo-2 1B); synthetic-vs-real conditions differ in more than one way.</li>
+          <li>Normalization-driven recovery likely weaker on real data; theory is gradient-flow (depth of collapse sits outside it).</li>
+          <li>The repair reduces new-fact accuracy (that direction also carries the generalizing signal).</li>
+        </ul></div>
+      </div></div>
+
+      <div class="facet"><div class="takeaway"><b>Takeaway.</b> <b>forgetting = common shift (reversible hiding) + fact-specific drift (catastrophic erosion).</b> Memories that move <em>together</em> are only hidden — normalization withdraws the shift once the new facts are learned, so recall recovers with no replay. Memories that move <em>apart</em> are truly eroded. Subtract the one shared direction from each weight update and you un-hide the first without touching the second. Before you trust a forgetting number, ask: hiding or erasure?</div></div>
+
+      <div class="facet crit"><p class="flabel"><span class="dot"></span>Is the notebook coverage enough? <span class="pill deep">Deep</span></p>
+        <p>Ch 17 is exhaustive — the three-apparatus method, the key decomposition, both the collapse mechanism and the recovery ODE, the displacement split, all results, a full ablation block (three-ingredient, where-the-shift-is-written at 84%, replay-vs-erosion, geometric interference), and the safety implication. The ODE is stated and explained but not derived; that's the only step you'd go to the paper for.</p></div>
+    </div>
+  </details>
+
+  <!-- ============ 16 — JEPA ARC ============ -->
+  <details class="paper" id="p16">
+    <summary>
+      <span class="chev">▶</span>
+      <div class="phead">
+        <span class="pnum">16</span>
+        <div class="pmeta">
+          <p class="ptitle">The JEPA Series in Language — four papers, one argument</p>
+          <p class="pauth">LLM-JEPA (Huang/LeCun/Balestriero) · STP (same) · Representation Without Reward (Sengupta, JPMorgan) · The JEPA Paradox (Dinh &amp; Vo) · Oct 2025 → Jul 2026</p>
+          <p class="pthesis">A two-year argument: <em>can JEPA — predicting in representation space — work for language?</em> Two constructive papers say "yes, as an auxiliary"; two critical papers say "here is exactly when and why it fails."</p>
+          <div class="ptags"><span class="tag">JEPA</span><span class="tag">representation learning</span><span class="tag">×4 papers</span></div>
+        </div>
+      </div>
+    </summary>
+    <div class="pbody">
+      <div class="facet"><p class="flabel"><span class="dot"></span>Shared background — why language is the hard case</p>
+        <p><b>JEPA</b> (LeCun 2022) learns representations by predicting, in <b>latent space</b>, one view's embedding from another — not by reconstructing the input (autoencoder / next-token) and not by contrasting positives/negatives. In vision it's decisive (I-JEPA, V-JEPA beat MAE). The recipe: a context encoder, an EMA/stop-grad <b>target encoder</b>, and a predictor — the asymmetry holds off <b>representational collapse</b>.</p>
+        <p><b>Why language resists it:</b> vision satisfies <b>conditional concentration</b> — a masked patch is tightly constrained by its neighbours, so "predict the missing embedding" has essentially one answer. Masked text does not: the same context admits <em>many</em> valid continuations pointing in different directions. A squared-error predictor emits <em>one</em> vector, so it is pulled toward the <b>average</b> of incompatible continuations — which corresponds to no real completion. That tension is the thread all four papers pull.</p>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>§</th><th>Paper</th><th>Role in the arc</th></tr></thead>
+          <tbody>
+            <tr><td>16.1</td><td><b>LLM-JEPA</b></td><td>Foundation — first working JEPA objective for LLMs</td></tr>
+            <tr><td>16.2</td><td><b>Semantic Tube Prediction (STP)</b></td><td>Constructive extension — strips the cost, claims 16× data efficiency</td></tr>
+            <tr><td>16.3</td><td><b>Representation Without Reward</b></td><td>Empirical skeptic — 22 auxiliaries, a structured null, "decoder-invisible"</td></tr>
+            <tr><td>16.4</td><td><b>The JEPA Paradox</b></td><td>Theoretical capstone — <em>why</em> standalone deterministic text-JEPA must collapse</td></tr>
+          </tbody>
+        </table></div></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>16.1 · LLM-JEPA — the foundation</p>
+        <p><b>Key idea:</b> treat a <b>(Text, Code) pair as two views</b> of the same knowledge; add a JEPA term predicting <span class="mono">Enc(Code)</span> from a learned transform of <span class="mono">Enc(Text)</span>, <b>on top of</b> the generative loss.</p>
+        <div class="formula">L = Σ L_LLM(Text)  +  λ·d( Pred(Enc(Text)), Enc(Code) )
+        <span class="gloss">Encoder = last token's last-layer hidden state. Text/Code packed under a block-causal mask (2 forward passes, not 3). d = cosine. Predictor is <b>weight-tied</b> — reuses the LLM's own attention via k [PRED] tokens — so <b>no separate predictor, no EMA</b>. Cost ~2× train FLOPs, no inference overhead.</span></div>
+        <p><b>Results:</b> consistent significant gains — NL-RX-SYNTH Llama-1B 57.3→71.5, gemma-2b 33.7→43.1; GSM8K 32.4→36.4; resists overfitting; works under LoRA. <b>The load-bearing ablation:</b> "a good next-token predictor is not a good JEPA" — two models with near-identical L_LLM score <b>51.95% vs 71.10%</b>; the JEPA term drives the gap. And the <b>geometry finding</b> that seeds the series: LLM-JEPA makes Text→Code an <b>almost exactly linear map</b> (least-squares error ~3000 → ~4). <em>Cosine 71.5 wins; ℓ₂-norm collapses to 2.2; InfoNCE 34.4 (worse than baseline).</em></p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>16.2 · Semantic Tube Prediction (STP) — "LLM-JEPA2"</p>
+        <p><b>Key idea — the "semantic tube":</b> error-free hidden-state trajectories are <b>geodesics</b> on a smooth manifold, hence locally straight. Confine the trajectory to a thin tube by forcing three hidden states at indices <span class="mono">s&lt;r&lt;t</span> to be <b>collinear</b>; deviation perpendicular to the tube is noise, the component along it is signal.</p>
+        <div class="formula">L = L_NTP + λ·L_STP,   L_STP = 1 − cos( h_t − h_r ,  h_r − h_s )
+        <span class="gloss">One minus the cosine between two consecutive difference-vectors at <b>random</b> indices. Predictor reduces to the identity; the "two views" are two segments of the <em>same</em> sequence — <b>no augmentation, no second pass, no EMA, no stop-gradient</b>. Essentially free.</span></div>
+        <p><b>Headline:</b> on NL-RX-SYNTH, STP matches full-data finetuning with only <b>1/16 of the data</b> — a claimed violation of the Chinchilla data term — holding at 1B/3B/8B, and beating both finetuning and LLM-JEPA across the board. The sharp result is <b>diversity</b>: on functionally-equivalent regex suffixes LLM-JEPA <b>mode-collapses</b> onto the majority form, while STP learns both (<span class="mono">.*</span>: 88.5%, <span class="mono">.*.*</span>: 68.0%). Optimal λ is small and stable (0.01–0.08).</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>16.3 · Representation Without Reward — the audit</p>
+        <p><b>An audit</b> (pre-registered, multiple-comparison-corrected). Separates two hypotheses the JEPA story conflates: <b>H1</b> (the auxiliary changes hidden-state geometry) and <b>H2</b> (that change improves decoded exact-match). Thesis: <b>H1 holds, H2 fails</b> — the work is <b>decoder-invisible</b>. Two perturbations are "decoder-equivalent" when <span class="mono">argmax(Wh) = argmax(W(h+v))</span>; an h-space penalty need not vanish on such <span class="mono">v</span>, so the auxiliary gradient can be non-zero while the task gradient is zero.</p>
+        <p><b>Apparatus:</b> 22 auxiliaries + 1 projector across three families, all spliced to one forward pass's final hidden states, gradient through LoRA only — including <b>L13 BYOL-LLM</b> (the full predictor + EMA + stop-grad "missing JEPA core"). A critical harness detail: an <b>EOS clip</b>, because geometric pressure on the end-of-turn position otherwise causes catastrophic EOS suppression (every variant → 0%).</p>
+        <p><b>Results — the structured null:</b> strongest cell T3-Local +2.53pp (paired p=0.003), but <b>only two cells cross α=0.10 and none survives Bonferroni/Holm</b>; L13 BYOL-LLM lands at <b>exactly +0.00</b> on SYNTH. Diagnostics confirm the split: the tube family cuts curvature ~2.0→1.1 rad (real geometric work) while gradient-cosine with CE is near-zero or <em>negative</em>. Both pre-registered falsification routes fail to break the null. It does <b>not</b> claim to overturn LLM-JEPA/STP — only that their <em>single-pass descendants</em> don't transfer to asymptotic exact-match.</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>16.4 · The JEPA Paradox — the theoretical capstone</p>
+        <p><b>The paradox:</b> the same deterministic latent-prediction recipe transfers across images/video/audio but has <b>never</b> become a standard text objective — despite "predict the missing part" being <em>the</em> dominant NLP idea. The claim: this is a <b>statistical mismatch</b>, not a tuning problem. JEPA's squared-error-optimal predictor is the <b>conditional mean</b> <span class="mono">E[z_T | z_C]</span>, appropriate only under conditional concentration. Three necessary conditions, each tied to a diagnostic:</p>
+        <ul>
+          <li><b>(P) Predictability</b> — bounded by the data-processing inequality <span class="mono">I(z_C;z_T) ≤ I(x_C;x)</span>; the image/text gap <b>can't be closed by encoder capacity</b> — text hits an irreducible lexical-entropy floor.</li>
+          <li><b>(NC) Non-collapse</b> — squared error has no full-rank constraint; text has a <b>loss-free collapse escape</b> (an encoder that factors through a coarse partition reaches zero loss while rank collapses).</li>
+          <li><b>(LV) Low conditional variance</b> — with ≥2 separated completions, variance is bounded <em>below</em> → <b>centroid degeneracy</b>. "The issue is not autoregression": even predicting a whole span in parallel, MSE compresses a multimodal conditional to one point.</li>
+        </ul>
+        <p><b>Results:</b> a matched I-JEPA vs T-JEPA run (ViT-H on ImageNet vs BERT-Large on C4). T-JEPA shows a clean failure signature: MI saturates <b>below 0.35 nats while rank is still healthy</b> → irreducible variance ~2× I-JEPA's → loss diverges → effective rank collapses to 1.57 on held-out data → cosine → ~1.0 (directional collapse). Downstream at chance (SNLI 33%, retrieval 0). I-JEPA stays healthy. The decisive ablation: <b>Mask</b> corruption (creates ambiguity) makes BYOL collapse like T-JEPA; <b>Replace</b> corruption (views stay aligned) keeps it competitive — isolating <em>ambiguity</em> as the cause. <b>Diagnostic-only:</b> it offers no working text-JEPA, only the direction a fix must take (distributional / mixture-valued).</p></div>
+
+      <div class="facet"><p class="flabel"><span class="dot"></span>Cross-paper synthesis — the two sides don't actually conflict</p>
+        <ul>
+          <li>The <b>constructive papers always keep a generative anchor</b> (<span class="mono">L = L_NTP + λ·L_JEPA</span>). LLM-JEPA's own ablation: with the generative weight → 0 (JEPA alone), accuracy is <b>0.00%</b>, rising to 70% as it → 1.</li>
+          <li>The <b>capstone explains why that anchor is mandatory</b>: standalone deterministic text-JEPA <em>is</em> the γ=0 cell and collapses via centroid degeneracy. The generative loss keeps predictability satisfied. So LLM-JEPA/STP work <em>because</em> they never run JEPA standalone.</li>
+          <li>The <b>audit adds the sober boundary</b>: even with the anchor, stripped single-pass auxiliaries move geometry in decoder-invisible directions — gains on exact-match are weak. Geometry ≠ task metric.</li>
+        </ul></div>
+
+      <div class="facet"><div class="pc">
+        <div class="pc-col pro"><h4>What the arc establishes</h4><ul>
+          <li>Next-token likelihood and representation quality are genuinely <b>orthogonal</b>.</li>
+          <li>A JEPA loss can be made essentially free (STP: one cosine, no views/passes/predictor).</li>
+          <li>The failure of standalone text-JEPA is <b>named and proven</b> (centroid degeneracy under conditional concentration).</li>
+          <li>Value shows up under metrics that reward geometry — <b>data efficiency, diversity, calibration</b> — not greedy exact-match.</li>
+        </ul></div>
+        <div class="pc-col con"><h4>Collective limits</h4><ul>
+          <li>Constructive gains: ~2× compute (16.1); flagship 16× is one dataset, finetuning, ≤8B (16.2).</li>
+          <li>Audit is underpowered (n=3), one task family, mostly LoRA — tests stripped descendants, not faithful two-view JEPA.</li>
+          <li>Capstone is small-scale, proxy MI, schedule engineered to make collapse observable, and <b>diagnostic-only</b> — no working fix.</li>
+          <li>No augmentation recipe to <em>generate</em> views — the big open problem.</li>
+        </ul></div>
+      </div></div>
+
+      <div class="facet"><div class="takeaway"><b>Takeaway.</b> <b>JEPA in language is a strong auxiliary and a fatal primary: a point predictor over many valid continuations collapses to a meaningless centroid.</b> Keep a generative anchor to resolve ambiguity, measure on a metric that rewards geometry (diversity, data efficiency) rather than greedy exact-match, and you get the gains. For a world-simulator, STP's diversity preservation is the actionable lesson — a market state has several plausible futures, and any objective that silently averages them is exactly wrong; representation-space objectives belong as a regulariser on top of a generative core, never as the primary signal.</div></div>
+
+      <div class="facet crit"><p class="flabel"><span class="dot"></span>Is the notebook coverage enough? <span class="pill deep">Deep — but the densest</span></p>
+        <p>Ch 16 is the most ambitious chapter: four papers under one ten-part template plus a synthesis, with each paper's motivation/method/results/drawbacks and the cross-paper resolution. It is sufficient to understand the <em>argument</em> and each paper's role. The honest caveat is proportional to the material: the capstone's variance <b>lower-bound</b> and the (P)/(NC)/(LV) proofs are stated and explained, not re-derived — if you need the theorem itself, this is the one chapter where the original is worth opening. For the conceptual arc and every headline number, the chapter stands alone.</p></div>
+    </div>
+  </details>
+
+  <footer>
+    Built from <b>LLM_LEARNINGS.md</b>, Chapters 11–17, against the ten PDFs in <b>Papers_Active_Reading/</b>.
+    Ten papers, seven chapters (the four JEPA papers share Chapter 16). Open any card for the full breakdown; the dashed box at the foot of each is my read on whether the notebook covers that paper well enough to understand it.
+  </footer>
+</main>
+</div>
+
+<script>
+(function(){
+  // theme toggle: auto -> light -> dark -> auto
+  var root=document.documentElement, btn=document.getElementById('themeBtn');
+  var modes=['auto','light','dark'], i=0;
+  btn.addEventListener('click',function(){
+    i=(i+1)%3; var m=modes[i];
+    if(m==='auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme',m);
+    btn.textContent = m==='auto' ? '◐ Auto' : (m==='light'?'☀ Light':'☾ Dark');
+  });
+  // expand / collapse all
+  var papers=[].slice.call(document.querySelectorAll('.paper'));
+  document.getElementById('expandAll').addEventListener('click',function(){papers.forEach(function(p){p.open=true})});
+  document.getElementById('collapseAll').addEventListener('click',function(){papers.forEach(function(p){p.open=false})});
+  // scroll-spy
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  var map={}; links.forEach(function(a){map[a.getAttribute('href').slice(1)]=a;});
+  var obs=new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if(e.isIntersecting){
+        links.forEach(function(a){a.classList.remove('active')});
+        var a=map[e.target.id]; if(a)a.classList.add('active');
+      }
+    });
+  },{rootMargin:'-20% 0px -70% 0px',threshold:0});
+  papers.forEach(function(p){obs.observe(p)});
+  // open a card when its TOC link is clicked
+  links.forEach(function(a){a.addEventListener('click',function(){
+    var el=document.getElementById(a.getAttribute('href').slice(1)); if(el)el.open=true;
+  });});
+})();
+</script>
